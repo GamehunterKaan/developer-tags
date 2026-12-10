@@ -75,6 +75,10 @@ session the same afternoon.
 - **The release gate runs without the qwen extra; this PC's venv has it.** A setup check for the
   extra passed every local run and failed five tests on GitHub. Reproduce with
   `sys.modules["qwen_tts"] = None` in a pytest plugin (`-p`) (2026-12-10).
+- **`pipx upgrade` minutes after a release said "already at latest version"**, twice, even with
+  `--pip-args=--no-cache-dir`, while PyPI's index and `pip index versions` in the same venv already
+  listed the new one. `pipx runpip developer-tags install --upgrade --no-cache-dir
+  "developer-tags[qwen]==X"` upgraded at once (2026-12-10).
 - **AppleScript to an app over SSH hangs on a Mac**: the first Apple Event from a new parent needs
   Automation permission, and an SSH session can't show the prompt. `osascript` printed nothing and
   never returned; lowering on macOS can only be checked at the Mac's own screen (2026-12-10).

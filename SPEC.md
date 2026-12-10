@@ -240,8 +240,7 @@ All owned by track A in M0 (D35).
 
 **M2: published** (D27)
 
-- [ ] README (including the husky limit, §3), LICENSE (MIT, D16). (Drafted; the LICENSE's copyright
-      holder needs the product owner's choice.)
+- [x] README (including the husky limit, §3), LICENSE (MIT, D16; copyright Kaan, D59).
 - [ ] A public GitHub repo and a PyPI release of `developer-tags`, each with the product owner's
       go-ahead at the time.
 

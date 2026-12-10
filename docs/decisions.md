@@ -323,3 +323,7 @@ product owner picked vivian saying "Kaahn". *Decision:* the `name` setting is on
 it holds the spelling that sounds right (`setup --name Kaahn`); the README says so. A separate
 spoken-name setting (the main session's first idea) was dropped: nothing shows the name.
 *The price:* users find a working spelling by trial; `play --dry-run` prints the respelled name.
+
+**D59. The LICENSE names Kaan as copyright holder (the product owner, 2026-12-10).** The draft said
+"developer tags contributors"; the answer: "Kaan". *Decision:* `Copyright (c) 2026 Kaan`, MIT.
+*The price:* outside contributions later keep their own copyright under the same license.

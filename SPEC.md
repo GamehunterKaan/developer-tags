@@ -221,9 +221,8 @@ All owned by track A in M0 (D35).
 **M0: a tag on push, on Windows** (D33)
 
 - [x] `setup` on a throwaway git config renders every default tag (188084a; `test_render_default_tags`).
-- [ ] A push in a test repo plays a clip, heard by the product owner, and the hook adds under
-      300 ms to the push. (Half done: 225 ms added, and the end-to-end test starts the player on a
-      rendered clip; the listening check is left for the product owner.)
+- [x] A push plays a clip, heard by the product owner, and the hook adds under 300 ms to the push
+      (225 ms; heard on the first push to GitHub, 2026-12-10, 16db934).
 - [x] The repo's own pre-push hook still runs, and its exit code still decides the push (188084a).
 - [x] A push that sends nothing plays no clip (188084a).
 - [x] `play --dry-run` names a valid clip, never the same one twice in a row (188084a).
@@ -231,13 +230,15 @@ All owned by track A in M0 (D35).
 
 **M1: every platform, everyday use**
 
-- [ ] All M0 boxes hold on Linux (WSL Ubuntu) and macOS (the macOS 15 VM).
+- [ ] All M0 boxes hold on Linux and macOS. (Linux: every test passes on `devtags-linux`,
+      including the model, 16db934; nobody has listened there. macOS: the tests without the model
+      pass on the Intel VM; the model needs Apple Silicon (D55), which we don't have.)
 - [x] `render`, `off` / `on` (188084a, built early).
 - [x] `setup` refuses when another global `core.hooksPath` exists (D22) (188084a, built early).
 - [x] The stale-clips hint (D31) (188084a, built early).
 - [x] Settings `version` handling, with a test reading a version-1 file (D30) (188084a, built early).
 - [ ] The listening checklist passes on each OS.
-- [ ] §13's open questions answered.
+- [x] §13's open questions answered (D50-D55).
 
 **M2: published** (D27)
 

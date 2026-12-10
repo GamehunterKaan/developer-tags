@@ -56,4 +56,5 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_settings_reads_version_1_file`, `test_settings_rejects_unknown_version` | SPEC §6, D30 | **LOCAL** |
 | `test_play_without_setup_fails_cleanly`: `play` explains; `play --from-hook` exits 0 | SPEC §5, D8 | **LOCAL** |
 | `test_render_default_tags` (`-m model`): setup renders all ten default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
+| `test_end_to_end_push_plays_rendered_clip` (`-m model`): setup renders with the model, a real push starts the player on a rendered clip, uninstall cleans up | SPEC §2-§5, D6 | **LOCAL** |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

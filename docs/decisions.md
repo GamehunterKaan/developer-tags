@@ -249,3 +249,16 @@ config folder on Windows is the local one, and clips (100s of KB each) shouldn't
 A, 2026-12-10).** Only 3.12 with PyTorch 2.15 CPU is tested (open question 3). *Decision:*
 `requires-python = ">=3.12"`, `torch>=2.9`, `qwen-tts==0.1.1` pinned. *The price:* 3.13 and 3.14 are
 declared but untested until M1.
+
+**D45. Linux users without an NVIDIA GPU install PyTorch from its CPU index (provisional (main
+session), 2026-12-10).** Measured from PyPI metadata (no Linux machine ran): the default Linux
+torch 2.15.0 pulls 15 nvidia packages and triton, 2.98 GB of wheels, 2.44 GB of them CUDA; the CPU
+build is 210 MB. *Decision:* the README tells those users to add
+`--pip-args="--extra-index-url https://download.pytorch.org/whl/cpu"` to `pipx install`; the
+package itself doesn't pin an index. *The price:* one more install line for Linux users; whether pip
+picks the `+cpu` build with that flag is reasoned, not tried on Linux.
+
+**D46. Python 3.12, 3.13 and 3.14 are supported (provisional (main session), 2026-12-10).** Every
+test, including a model render, passed on each in fresh environments on Windows (docs/test-results.md).
+*Decision:* keep `requires-python = ">=3.12"`; D44's "untested" price no longer holds on Windows.
+*The price:* Linux and macOS still unchecked.

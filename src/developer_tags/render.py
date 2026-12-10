@@ -43,10 +43,12 @@ def _load_model():
         kwargs = {"device_map": "cpu", "dtype": torch.float32}  # D39
     from huggingface_hub import snapshot_download
 
-    # Download (or reuse) every file at the pinned commit, safetensors only (D25), then load
+    # Download (or reuse) the model's files at the pinned commit, safetensors only (D25), then load
     # from that folder so the model and its processor come from the same commit.
     local = snapshot_download(
-        clips.MODEL_ID, revision=clips.MODEL_REVISION, ignore_patterns=["*.bin", "*.pt", "*.pth"]
+        clips.MODEL_ID,
+        revision=clips.MODEL_REVISION,
+        allow_patterns=["*.json", "*.txt", "*.safetensors"],
     )
     return Qwen3TTSModel.from_pretrained(local, **kwargs)
 

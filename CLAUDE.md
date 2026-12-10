@@ -4,8 +4,9 @@ An open-source tool for developers: every `git push` that sends something plays 
 spoken "producer tag" with your name ("Kaan on the stack!"), rendered once by a local
 text-to-speech model (Qwen3-TTS) and played from a cached clip. Windows, macOS and Linux.
 
-**Status:** M0 (a tag on push, on Windows) not started, 2026-12-10. No code yet. Update this paragraph
-when the status changes.
+**Status:** M0 (a tag on push, on Windows) built, 2026-12-10; its listening check waits for the product
+owner. M1's code items are built early; its Linux and macOS venues are blocked (SPEC §13). Update this
+paragraph when the status changes.
 
 ## Read first
 
@@ -26,10 +27,11 @@ render, clip, hook, mute. The product is "developer tags"; the package and comma
 
 ## Build and check
 
-- Python 3.12 (the only version tested with qwen-tts 0.1.1 and PyTorch 2.15 CPU); ruff; pytest.
+- Python 3.12 to 3.14 (D46); ruff; pytest. Dev environment: `uv venv --python 3.12 .venv` then
+  `uv pip install -e ".[dev]"`; the gate hook: `cp scripts/pre-push .git/hooks/pre-push`.
 - Gate: `python scripts/gate.py` runs ruff format check, ruff lint and pytest without the model.
-  It must pass before a push that changes more than docs; track A adds it as the repo's pre-push
-  hook in M0.
+  It must pass before a push that changes more than docs; `scripts/pre-push` runs it as the repo's
+  own pre-push hook.
 - One test file: `pytest tests/test_hook.py`. Model tests: `pytest -m model` (loads Qwen3-TTS
   1.7B, about 70 s on this PC's CPU; run before a milestone closes, not per push).
 - Tests use a throwaway git config (`GIT_CONFIG_GLOBAL`), throwaway repos and a fake player. Never

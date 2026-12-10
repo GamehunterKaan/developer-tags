@@ -2,7 +2,7 @@
 name = "developer-tags"
 version = "0.0.1"
 description = "Plays a hyped spoken producer tag with your name on every git push."
-readme = "SPEC.md"
+readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"
 dependencies = [

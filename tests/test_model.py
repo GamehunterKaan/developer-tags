@@ -20,3 +20,18 @@ def test_render_default_tags(env, settings):
         print(f"{f.name}: {seconds:.1f} s")
         assert seconds > 0.3, f"{f.name} is empty"
     assert render.render(settings) == 0, "a second render has nothing to do"
+
+
+@pytest.mark.model
+def test_end_to_end_push_plays_rendered_clip(env, repo):
+    """M0 without ears: setup renders with the real model, a push starts the player on a clip."""
+    from conftest import push
+    from developer_tags import cli
+
+    assert cli.main(["setup", "--name", "Kaan"]) == 0
+    assert push(repo).returncode == 0
+    played = env.wait_played(timeout=20)
+    assert len(played) == 1
+    clip = played[0]
+    assert clip.endswith(".wav") and soundfile.info(clip).frames > 0
+    assert cli.main(["uninstall"]) == 0

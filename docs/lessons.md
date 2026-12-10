@@ -30,3 +30,27 @@ session the same afternoon.
   "fix" it with a cap without a new decision.
 - **Model weights land in the shared Hugging Face cache** (`~/.cache/huggingface/hub`), outside the
   project: 4.3 GB for Qwen 1.7B. Tests that render reuse it; never delete it from a test (D23).
+- **`snapshot_download` of the whole model repo fails on Windows without symlink rights**
+  (`OSError: [WinError 1314]` creating `snapshots/<rev>/README.md`), even though huggingface_hub
+  0.36.2 reports symlinks as unsupported. Download only what the model needs
+  (`allow_patterns=["*.json", "*.txt", "*.safetensors"]`), as `render._load_model` does.
+- **`import qwen_tts` prints SoX and flash-attn notices to stdout.** Harmless; `render` hides them.
+
+### Windows
+
+- **Line endings:** with `core.autocrlf`, shell scripts checked out on Windows get CRLF and `sh`
+  fails on them. `.gitattributes` pins `scripts/pre-push` and `*.sh` to LF; the hook developer tags
+  writes is written with `newline="\n"`. (Not hit yet; pinned up front.)
+- **The hook adds about 225 ms per push on Windows** (median 208 ms → 433 ms over 10 pushes):
+  Git for Windows' `sh` startup and its emulated fork are most of it. The budget is 300 ms (D8);
+  look here first if a change pushes it over.
+
+### Test venues
+
+- **WSL can't start on this PC:** "virtualization is not enabled ... enable Virtual Machine
+  Platform" (`Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE`). Linux tests
+  need the product owner to enable it (a system setting, then a reboot).
+- **The macOS VM's current disk carries weeks of changes after its newest snapshot**
+  (`macOS 15-000002.vmdk`, 40 GB, last written 2026-12-05; snapshot `tools-ready` from 2026-11-17).
+  Restoring a snapshot (the rule in D17/D32) would wipe them. Don't restore without the product
+  owner's say.

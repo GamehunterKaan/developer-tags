@@ -1,6 +1,6 @@
 # developer tags: specification
 
-**Status:** M0 not started (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
+**Status:** M0 built; one acceptance box (hearing a tag) waits for the product owner (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
 
 ## 1. Concept
 
@@ -218,27 +218,29 @@ All owned by track A in M0 (D35).
 
 **M0: a tag on push, on Windows** (D33)
 
-- [ ] `setup` on a throwaway git config renders every default tag.
+- [x] `setup` on a throwaway git config renders every default tag (188084a; `test_render_default_tags`).
 - [ ] A push in a test repo plays a clip, heard by the product owner, and the hook adds under
-      300 ms to the push.
-- [ ] The repo's own pre-push hook still runs, and its exit code still decides the push.
-- [ ] A push that sends nothing plays no clip.
-- [ ] `play --dry-run` names a valid clip, never the same one twice in a row.
-- [ ] `uninstall` leaves git's config and folders as they were before setup.
+      300 ms to the push. (Half done: 225 ms added, and the end-to-end test starts the player on a
+      rendered clip; the listening check is left for the product owner.)
+- [x] The repo's own pre-push hook still runs, and its exit code still decides the push (188084a).
+- [x] A push that sends nothing plays no clip (188084a).
+- [x] `play --dry-run` names a valid clip, never the same one twice in a row (188084a).
+- [x] `uninstall` leaves git's config and folders as they were before setup (188084a).
 
 **M1: every platform, everyday use**
 
 - [ ] All M0 boxes hold on Linux (WSL Ubuntu) and macOS (the macOS 15 VM).
-- [ ] `render`, `off` / `on`.
-- [ ] `setup` refuses when another global `core.hooksPath` exists (D22).
-- [ ] The stale-clips hint (D31).
-- [ ] Settings `version` handling, with a test reading a version-1 file (D30).
+- [x] `render`, `off` / `on` (188084a, built early).
+- [x] `setup` refuses when another global `core.hooksPath` exists (D22) (188084a, built early).
+- [x] The stale-clips hint (D31) (188084a, built early).
+- [x] Settings `version` handling, with a test reading a version-1 file (D30) (188084a, built early).
 - [ ] The listening checklist passes on each OS.
 - [ ] §13's open questions answered.
 
 **M2: published** (D27)
 
-- [ ] README (including the husky limit, §3), LICENSE (MIT, D16).
+- [ ] README (including the husky limit, §3), LICENSE (MIT, D16). (Drafted; the LICENSE's copyright
+      holder needs the product owner's choice.)
 - [ ] A public GitHub repo and a PyPI release of `developer-tags`, each with the product owner's
       go-ahead at the time.
 
@@ -261,10 +263,14 @@ How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.m
 
 ## 13. Open questions
 
-1. **Linux install size.** PyTorch from PyPI on Linux is the CUDA build (several GB more); a CPU-only
-   install may need PyTorch's CPU index. Who: track work in M1, then a decision if it changes how
-   people install.
-2. **macOS speed.** Qwen3-TTS on a Mac without a GPU is unmeasured (the VM has none). Who: an M1
-   spike on the VM.
-3. **Python versions.** Only Python 3.12 has been tested with qwen-tts 0.1.1 and PyTorch 2.15. Who: M1
-   decides the declared range.
+1. **Linux install size.** Measured: PyPI's Linux torch brings 2.98 GB of wheels (2.44 GB of CUDA
+   libraries); PyTorch's CPU index brings a 210 MB torch. Provisionally (D45) the README tells Linux
+   users without an NVIDIA GPU to install from the CPU index. Not yet tried on Linux. Who: the
+   product owner confirms D45; an install on Linux once WSL runs.
+2. **macOS speed.** Qwen3-TTS on a Mac without a GPU is unmeasured. Blocked: using the macOS VM
+   means restoring a snapshot, which would wipe 40 GB of changes made since (docs/lessons.md). Who:
+   the product owner decides how the VM may be used.
+3. **Python versions.** Answered on Windows: 3.12, 3.13 and 3.14 pass every test including a model
+   render (D46). Linux and macOS unchecked.
+4. **Linux venue.** WSL can't start on this PC until virtualization and the Virtual Machine Platform
+   are enabled. Who: the product owner.

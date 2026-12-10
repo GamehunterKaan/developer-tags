@@ -113,7 +113,6 @@ Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render
   add to your own pre-push hook.
 - The tag plays when the push starts, so a push the remote rejects still plays one.
 
-
 ## License
 
 MIT. The Qwen3-TTS model is Apache-2.0.

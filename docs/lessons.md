@@ -54,6 +54,8 @@ session the same afternoon.
 - **WSL can't start on this PC:** "virtualization is not enabled ... enable Virtual Machine
   Platform" (`Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE`). Linux tests
   need the product owner to enable it (a system setting, then a reboot).
+- **The macOS VM is an Intel Mac, and PyTorch for Intel Macs stops at 2.2.2.** developer tags needs
+  2.9 or newer, so only the tests without the model run there (install with `--no-deps`).
 - **The macOS VM's current disk carries weeks of changes after its newest snapshot**
   (`macOS 15-000002.vmdk`, 40 GB, last written 2026-12-05; snapshot `tools-ready` from 2026-11-17).
   Restoring a snapshot (the rule in D17/D32) would wipe them. Don't restore without the product

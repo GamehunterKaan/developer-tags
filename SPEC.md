@@ -268,10 +268,11 @@ How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.m
    libraries); PyTorch's CPU index brings a 210 MB torch. Provisionally (D45) the README tells Linux
    users without an NVIDIA GPU to install from the CPU index. Not yet tried on Linux. Who: the
    product owner confirms D45; an install on Linux once WSL runs.
-2. **macOS speed.** Qwen3-TTS on a Mac without a GPU is unmeasured. Blocked: using the macOS VM
-   means restoring a snapshot, which would wipe 40 GB of changes made since (docs/lessons.md). Who:
-   the product owner decides how the VM may be used.
+2. **macOS.** On the macOS VM (Intel, D52) every test without the model passes and `afplay` plays
+   detached. The model can't run there: PyTorch for Intel Macs stops at 2.2.2, below the 2.9 that
+   developer tags needs, so developer tags can't be installed on an Intel Mac at all. Apple Silicon
+   is unmeasured (no machine). Who: the product owner decides whether Intel Macs are dropped.
 3. **Python versions.** Answered on Windows: 3.12, 3.13 and 3.14 pass every test including a model
    render (D46). Linux and macOS unchecked.
-4. **Linux venue.** WSL can't start on this PC until virtualization and the Virtual Machine Platform
-   are enabled. Who: the product owner.
+4. **Linux venue.** WSL can't start on this PC; D53 moves Linux to a VirtualBox VM. Which VM: every
+   Ubuntu VM there belongs to another project. Who: the product owner.

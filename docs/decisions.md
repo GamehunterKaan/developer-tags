@@ -262,3 +262,31 @@ picks the `+cpu` build with that flag is reasoned, not tried on Linux.
 test, including a model render, passed on each in fresh environments on Windows (docs/test-results.md).
 *Decision:* keep `requires-python = ">=3.12"`; D44's "untested" price no longer holds on Windows.
 *The price:* Linux and macOS still unchecked.
+
+**D50. The product owner's review of the overnight provisional decisions (2026-12-10).** Seven
+items, D40-D46; the answer: "confirmed". All stand as written.
+1. **D40 confirmed:** test seams `DEVELOPER_TAGS_CONFIG_DIR`, `DEVELOPER_TAGS_CACHE_DIR`,
+   `DEVELOPER_TAGS_PLAYER`, undocumented for users.
+2. **D41 confirmed:** the hook calls developer tags' own Python by absolute path.
+3. **D42 confirmed:** `setup --name NAME`.
+4. **D43 confirmed:** settings and clips under `%LOCALAPPDATA%` on Windows.
+5. **D44 confirmed:** Python 3.12 or newer, PyTorch 2.9 or newer, `qwen-tts==0.1.1`.
+6. **D45 confirmed:** Linux users without an NVIDIA GPU install PyTorch from its CPU index.
+7. **D46 confirmed:** Python 3.12-3.14 supported.
+
+**D51. The listening check waits until developer tags is on GitHub (the product owner,
+2026-12-10).** The brief asked the product owner to hear a tag to close M0; the answer: "i will do
+it once we publish to github". *Decision:* M0's listening box moves to M2, after the GitHub repo
+exists; M0 closes on its other boxes. *The price:* nobody hears a real tag through the real hook
+before publishing; until then the silent real-player test (`test_real_player_outlives_the_push`)
+is the only check of the player.
+
+**D52. The macOS VM may be restored to a snapshot (the product owner, 2026-12-10).** The brief
+said a restore would wipe 40 GB written after the newest snapshot (`tools-ready`, 2026-11-17); the
+answer: "you may restore it". *Decision:* the VM may be restored to `tools-ready` before and after
+use. *The price:* the VM's changes since 2026-11-17 are lost at the first restore.
+
+**D53. Linux is tested in a VirtualBox VM, not WSL (the product owner, 2026-12-10).** WSL can't
+start on this PC; the answer: "use a vm in virtualbox". *Decision:* a VirtualBox VM is the Linux
+venue. Which VM is open: every Ubuntu VM there belongs to another project (SPEC §13).
+*The price:* none yet.

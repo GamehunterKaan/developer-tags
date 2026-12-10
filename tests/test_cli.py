@@ -82,3 +82,19 @@ def test_play_without_setup_fails_cleanly(env, capsys):
     assert cli.main(["play"]) == 1
     assert "run developer-tags setup" in capsys.readouterr().err
     assert cli.main(["play", "--from-hook"]) == 0
+
+
+def test_uninstall_counts_linked_model_files_once(env, monkeypatch, tmp_path, capsys):
+    model = tmp_path / "models--x"
+    (model / "blobs").mkdir(parents=True)
+    (model / "snapshots").mkdir()
+    blob = model / "blobs" / "abc"
+    with open(blob, "wb") as f:
+        f.truncate(2_000_000_000)  # sparse: a 2 GB size without the disk
+    try:
+        (model / "snapshots" / "model.safetensors").symlink_to(blob)
+    except OSError:
+        pytest.skip("symlinks need privileges here")
+    monkeypatch.setattr(cli, "_model_cache", lambda: model)
+    assert cli.main(["uninstall"]) == 0
+    assert "(2.0 GB)" in capsys.readouterr().out

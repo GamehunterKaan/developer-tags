@@ -8,7 +8,7 @@ this file says *which tests at which step*. Add a row whenever a feature lands, 
 | Venue | What it is | Use it for | It can't do |
 |---|---|---|---|
 | **LOCAL** | the product owner's Windows PC (16 threads, no GPU), Git for Windows 2.55, Python 3.12 | everything one machine can prove: the hook against throwaway repos and a throwaway git config, play with a fake player, settings, clip names, model renders | Linux or macOS players and shells; hearing |
-| **LAB** | WSL Ubuntu on the same PC; the macOS 15 VMware VM (`C:\macos-vm\vm\macOS 15\macOS 15.vmx`). **Both blocked (2026-12-10):** WSL can't start; the VM's snapshot rule would wipe later changes (SPEC §13) | Linux and macOS: the hook under their `sh`, their players, install with pipx, render speed without a GPU | a real Mac; GPU rendering |
+| **LAB** | The VirtualBox VM `devtags-linux` (Ubuntu 24.04, SSH on 127.0.0.1:2290, D54); the macOS 15 VMware VM (`C:\macos-vm\vm\macOS 15\macOS 15.vmx`, Intel: no model, D55), restored to `tools-ready` before and after use (D52) | Linux and macOS: the hook under their `sh`, their players, install with pipx, render speed without a GPU | a real Mac; GPU rendering |
 | **HW** | the product owner's ears, at the keyboard of a venue above | that a clip actually plays and sounds right | automation; keep it to a checklist (hands-on-checks skill) |
 
 There is no CLOUD venue (D29). Rules of thumb: anything about which hook runs, exit codes, timing or

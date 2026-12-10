@@ -22,6 +22,18 @@ def test_play_dry_run_no_repeat(env, settings):
     assert not env.played_log.exists(), "--dry-run plays nothing"
 
 
+def test_linux_player_tries_each_found_player(env, monkeypatch, tmp_path):
+    monkeypatch.delenv("DEVELOPER_TAGS_PLAYER")
+    monkeypatch.setattr(play.sys, "platform", "linux")
+    monkeypatch.setattr(play.shutil, "which", lambda p: None if p == "pw-play" else f"/usr/bin/{p}")
+    cmd = play.player_command(tmp_path / "c.wav")
+    assert cmd[:2] == ["sh", "-c"] and cmd[-1] == str(tmp_path / "c.wav")
+    assert cmd[2] == 'paplay "$1" 2>/dev/null || aplay "$1" 2>/dev/null', "fall back in order"
+    monkeypatch.setattr(play.shutil, "which", lambda p: None)
+    with pytest.raises(play.PlayError):
+        play.player_command(tmp_path / "c.wav")
+
+
 def test_play_silent_without_clips(env, settings):
     with pytest.raises(play.PlayError):
         play.choose(settings)

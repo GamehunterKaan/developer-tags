@@ -290,3 +290,18 @@ use. *The price:* the VM's changes since 2026-11-17 are lost at the first restor
 start on this PC; the answer: "use a vm in virtualbox". *Decision:* a VirtualBox VM is the Linux
 venue. Which VM is open: every Ubuntu VM there belongs to another project (SPEC §13).
 *The price:* none yet.
+
+**D54. The Linux VM is `devtags-linux`, a linked clone of another project's `BG-Linux` (the main session's
+recommendation, taken by the product owner, 2026-12-10).** Settles D53's open point. *Decision:*
+`VBoxManage clonevm BG-Linux --snapshot clean --options link --name devtags-linux`, on plain NAT
+(not that project's NAT network) with SSH forwarded to 127.0.0.1:2290, reached as root with that project's
+lab key and a known_hosts file of its own. `BG-Linux` and that project's network are never changed.
+*The price:* the Linux venue depends on another project's base image and key; if that project replaces
+`BG-Linux`'s `clean` snapshot, the clone is recreated. Rejected: a fresh Ubuntu VM (a 3 GB download
+and a manual install).
+
+**D55. macOS support means Apple Silicon only (the main session's recommendation, taken by the
+product owner, 2026-12-10).** Measured on the macOS VM: PyTorch for Intel Macs stops at 2.2.2,
+below the 2.9 developer tags needs. *Decision:* the README says Intel Macs aren't supported; the
+Intel VM keeps testing the hook and the player without the model. *The price:* no Intel Mac users,
+and the model on macOS stays unmeasured until someone runs it on Apple Silicon.

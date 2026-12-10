@@ -119,7 +119,8 @@ def cmd_uninstall(args: argparse.Namespace) -> int:
         folder.rmdir()
     model = _model_cache()
     if model:
-        size = sum(p.stat().st_size for p in model.rglob("*") if p.is_file())
+        # The Hugging Face cache links snapshot files to blobs: count each file once.
+        size = sum(p.stat().st_size for p in model.rglob("*") if p.is_file() and not p.is_symlink())
         print(f"kept the voice model ({size / 1e9:.1f} GB) at {model}; delete it to free the space")
     return 0
 

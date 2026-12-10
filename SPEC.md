@@ -117,7 +117,8 @@ platform's own player, started detached so the hook can exit (D37):
   `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP` (not `DETACHED_PROCESS`: PowerShell then exits
   without playing).
 - macOS: `afplay <clip>`.
-- Linux: the first of `paplay`, `pw-play`, `aplay` found on `PATH`.
+- Linux: each of `paplay`, `pw-play`, `aplay` found on `PATH`, in that order, until one plays
+  (`paplay` is often installed with no sound server running).
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
 
@@ -259,20 +260,19 @@ How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.m
 - **With the model** (`pytest -m model`): rendering every default tag; run by hand before a
   milestone closes.
 - **By ear:** a listening checklist on each OS before a milestone closes (hands-on-checks skill).
-- **Venues:** this Windows PC; WSL Ubuntu on it; the macOS 15 VMware VM, restored to a snapshot
-  before and after each use (D17). WSL and the VM are blocked for now (§13).
+- **Venues:** this Windows PC; the VirtualBox VM `devtags-linux` (Ubuntu 24.04, D53, D54); the
+  macOS 15 VMware VM (Intel), restored to `tools-ready` before and after each use (D17, D52).
 
 ## 13. Open questions
 
 1. **Linux install size.** Measured: PyPI's Linux torch brings 2.98 GB of wheels (2.44 GB of CUDA
-   libraries); PyTorch's CPU index brings a 210 MB torch. Provisionally (D45) the README tells Linux
-   users without an NVIDIA GPU to install from the CPU index. Not yet tried on Linux. Who: the
-   product owner confirms D45; an install on Linux once WSL runs.
+   libraries); PyTorch's CPU index brings a 210 MB torch. Answered (D45, D50): the README tells
+   Linux users without an NVIDIA GPU to install from the CPU index; on Ubuntu 24.04 that gives
+   torch 2.15.0+cpu, no CUDA packages and a 1.9 GB environment.
 2. **macOS.** On the macOS VM (Intel, D52) every test without the model passes and `afplay` plays
    detached. The model can't run there: PyTorch for Intel Macs stops at 2.2.2, below the 2.9 that
    developer tags needs, so developer tags can't be installed on an Intel Mac at all. Apple Silicon
-   is unmeasured (no machine). Who: the product owner decides whether Intel Macs are dropped.
+   is unmeasured (no machine). Decided (D55): macOS means Apple Silicon only.
 3. **Python versions.** Answered on Windows: 3.12, 3.13 and 3.14 pass every test including a model
-   render (D46). Linux and macOS unchecked.
-4. **Linux venue.** WSL can't start on this PC; D53 moves Linux to a VirtualBox VM. Which VM: every
-   Ubuntu VM there belongs to another project. Who: the product owner.
+   render (D46). Linux: 3.12 passes every test including the model. macOS: 3.12 without the model.
+4. **Linux venue.** Settled: `devtags-linux`, a linked clone of another project's `BG-Linux` (D53, D54).

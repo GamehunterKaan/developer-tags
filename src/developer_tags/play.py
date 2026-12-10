@@ -49,10 +49,13 @@ def player_command(clip: Path) -> list[str]:
         return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
     if sys.platform == "darwin":
         return ["afplay", str(clip)]
-    for player in ("paplay", "pw-play", "aplay"):
-        if shutil.which(player):
-            return [player, str(clip)]
-    raise PlayError("no audio player found (tried paplay, pw-play, aplay)")
+    # Installed is not enough: paplay fails without a running sound server (docs/lessons.md),
+    # so try each player found until one plays.
+    found = [p for p in ("paplay", "pw-play", "aplay") if shutil.which(p)]
+    if not found:
+        raise PlayError("no audio player found (tried paplay, pw-play, aplay)")
+    chain = " || ".join(f'{p} "$1" 2>/dev/null' for p in found)
+    return ["sh", "-c", chain, "developer-tags-player", str(clip)]
 
 
 def start_detached(cmd: list[str]) -> None:

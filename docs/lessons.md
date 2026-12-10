@@ -54,6 +54,9 @@ session the same afternoon.
 - **WSL can't start on this PC:** "virtualization is not enabled ... enable Virtual Machine
   Platform" (`Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE`). Linux tests
   need the product owner to enable it (a system setting, then a reboot).
+- **`paplay` can be installed with no sound server running** (a headless Ubuntu with
+  `pulseaudio-utils`): it fails with "Connection refused" at once. Picking the first player on
+  `PATH` played nothing; the player now tries each one found until one plays (2026-12-10).
 - **The macOS VM is an Intel Mac, and PyTorch for Intel Macs stops at 2.2.2.** developer tags needs
   2.9 or newer, so only the tests without the model run there (install with `--no-deps`).
 - **The macOS VM's current disk carries weeks of changes after its newest snapshot**

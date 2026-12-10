@@ -12,6 +12,8 @@ plays a clip, so it stays fast. Nothing leaves your machine except the one-time 
 ## Install
 
 You need Python 3.12 or newer, git, and about 6 GB of disk (PyTorch plus the 4.3 GB model).
+Windows, Linux, and macOS on Apple Silicon; Intel Macs aren't supported (PyTorch has no recent
+build for them).
 
 ```sh
 pipx install developer-tags        # or: uv tool install developer-tags

@@ -221,3 +221,31 @@ product owner, 2026-12-10).** Q43, Q44, Q45. *Decision:* clip name = hash of tag
 voice, model revision; render on CUDA when available, else CPU float32; model pinned to the commit
 current when M0 is built; re-running setup updates the name, renders only what's missing and
 re-checks the hook. *The price:* a changed style or name re-renders the affected clips.
+
+**D40. Test seams: three environment variables replace the folders and the player (provisional
+(main session), track A, 2026-12-10).** The hook tests push for real, so `play --from-hook` runs in
+a separate process that must find throwaway folders and a silent player. *Decision:*
+`DEVELOPER_TAGS_CONFIG_DIR`, `DEVELOPER_TAGS_CACHE_DIR` and `DEVELOPER_TAGS_PLAYER` (a command that
+gets the clip path as its last argument); not documented for users (SPEC §5). *The price:* three
+environment variables anyone could set; the README stays silent about them.
+
+**D41. The hook calls developer tags' own Python by absolute path (provisional (main session),
+track A, 2026-12-10).** Git runs hooks with whatever `PATH` it inherited; a pipx shim may not be on
+it. *Decision:* `setup` writes `<sys.executable> -m developer_tags play --from-hook` into the hook.
+*The price:* if the environment moves (a reinstall into another path), the hook fails silently
+(logged nowhere, since the interpreter itself is missing) until `setup` runs again.
+
+**D42. `setup --name NAME` skips the question (provisional (main session), track A, 2026-12-10).**
+Needed for tests and scripted installs. *Decision:* optional flag; without it, setup asks as D4
+says. *The price:* one more option on a public command.
+
+**D43. Settings and cache folders on Windows are under `%LOCALAPPDATA%` (provisional (main
+session), track A, 2026-12-10).** SPEC §6 first said `%APPDATA%` (roaming). platformdirs' default
+config folder on Windows is the local one, and clips (100s of KB each) shouldn't roam. *Decision:*
+`%LOCALAPPDATA%\developer-tags\config.toml`; cache `%LOCALAPPDATA%\developer-tags\Cache`.
+*The price:* settings don't follow a roaming Windows profile.
+
+**D44. Requires Python 3.12 or newer and PyTorch 2.9 or newer (provisional (main session), track
+A, 2026-12-10).** Only 3.12 with PyTorch 2.15 CPU is tested (open question 3). *Decision:*
+`requires-python = ">=3.12"`, `torch>=2.9`, `qwen-tts==0.1.1` pinned. *The price:* 3.13 and 3.14 are
+declared but untested until M1.

@@ -1,0 +1,11 @@
+#!/bin/sh
+# The repo's own pre-push hook: runs the gate. Install once per clone:
+#   cp scripts/pre-push .git/hooks/pre-push
+cat >/dev/null
+root=$(git rev-parse --show-toplevel)
+if [ -x "$root/.venv/Scripts/python.exe" ]; then
+    py="$root/.venv/Scripts/python.exe"
+else
+    py="$root/.venv/bin/python"
+fi
+exec "$py" "$root/scripts/gate.py"

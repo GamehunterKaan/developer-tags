@@ -1,0 +1,160 @@
+"""The developer-tags command (SPEC §7)."""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from . import config, hook
+from .config import Settings, SettingsError
+
+
+def _git_user_name() -> str:
+    r = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True)
+    return r.stdout.strip()
+
+
+def _ask_name(default: str) -> str:
+    prompt = f"Your name, as the tags should say it [{default}]: " if default else "Your name: "
+    while True:
+        answer = input(prompt).strip() or default
+        if answer:
+            return answer
+
+
+def _log(message: str) -> None:
+    path = config.log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+
+
+def cmd_setup(args: argparse.Namespace) -> int:
+    from . import render
+
+    try:
+        hook.check_free()  # before changing anything (D22)
+    except hook.HookError as e:
+        print(e, file=sys.stderr)
+        return 1
+    try:
+        settings = config.load()
+    except SettingsError:
+        settings = None
+    name = args.name or _ask_name(settings.name if settings else _git_user_name())
+    if settings is None:
+        settings = Settings(name=name)
+    settings.name = name
+    config.save(settings)
+    print(f"settings: {config.config_path()}")
+    print(f"hook: {hook.install()}")
+    count = render.render(settings)
+    print(f"rendered {count} clip(s) into {config.clips_dir()}")
+    return 0
+
+
+def cmd_render(args: argparse.Namespace) -> int:
+    from . import render
+
+    settings = config.load()
+    count = render.render(settings)
+    print(f"rendered {count} clip(s) into {config.clips_dir()}")
+    return 0
+
+
+def cmd_play(args: argparse.Namespace) -> int:
+    from . import play
+
+    if args.from_hook:
+        # Never fail or print into a push (D8, D25): errors go to the log.
+        try:
+            play.play(config.load(), from_hook=True, dry_run=args.dry_run)
+        except Exception as e:  # noqa: BLE001
+            _log(f"play --from-hook: {type(e).__name__}: {e}")
+        return 0
+    try:
+        print(play.play(config.load(), from_hook=False, dry_run=args.dry_run))
+    except (SettingsError, play.PlayError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    return 0
+
+
+def _set_muted(muted: bool) -> int:
+    settings = config.load()
+    settings.muted = muted
+    config.save(settings)
+    print("muted" if muted else "unmuted")
+    return 0
+
+
+def _model_cache() -> Path | None:
+    try:
+        from huggingface_hub.constants import HF_HUB_CACHE
+    except ImportError:
+        return None
+    from .clips import MODEL_ID
+
+    path = Path(HF_HUB_CACHE) / ("models--" + MODEL_ID.replace("/", "--"))
+    return path if path.exists() else None
+
+
+def cmd_uninstall(args: argparse.Namespace) -> int:
+    if hook.uninstall():
+        print("removed the hook and git's core.hooksPath setting")
+    config_file = config.config_path()
+    if config_file.exists():
+        config_file.unlink()
+        print(f"removed {config_file}")
+    cache = config.cache_dir()
+    if cache.exists():
+        shutil.rmtree(cache)
+        print(f"removed {cache}")
+    folder = config.config_dir()
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+    model = _model_cache()
+    if model:
+        size = sum(p.stat().st_size for p in model.rglob("*") if p.is_file())
+        print(f"kept the voice model ({size / 1e9:.1f} GB) at {model}; delete it to free the space")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        prog="developer-tags", description="A spoken producer tag on every git push."
+    )
+    sub = p.add_subparsers(dest="command", required=True)
+    s = sub.add_parser("setup", help="ask your name, install the hook, render the tags")
+    s.add_argument("--name", help="your name, as the tags should say it (skips the question)")
+    s.set_defaults(func=cmd_setup)
+    s = sub.add_parser("render", help="render missing clips after editing the settings")
+    s.set_defaults(func=cmd_render)
+    s = sub.add_parser("play", help="play a random tag now")
+    s.add_argument("--dry-run", action="store_true", help="print the pick, play nothing")
+    s.add_argument("--from-hook", action="store_true", help=argparse.SUPPRESS)
+    s.set_defaults(func=cmd_play)
+    s = sub.add_parser("off", help="mute: pushes play nothing")
+    s.set_defaults(func=lambda a: _set_muted(True))
+    s = sub.add_parser("on", help="unmute")
+    s.set_defaults(func=lambda a: _set_muted(False))
+    s = sub.add_parser("uninstall", help="remove the hook, settings and clips; keep the model")
+    s.set_defaults(func=cmd_uninstall)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except SettingsError as e:
+        print(e, file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

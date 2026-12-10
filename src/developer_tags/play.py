@@ -1,0 +1,90 @@
+"""Picking and playing a clip (SPEC §5). Imports nothing heavy: this runs on every push."""
+
+from __future__ import annotations
+
+import os
+import random
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from . import clips
+from .config import Settings, cache_dir, clips_dir
+
+
+class PlayError(Exception):
+    """No clip to play, or no player on this system."""
+
+
+def choose(settings: Settings, rng: random.Random | None = None) -> tuple[Path, bool]:
+    """Pick a clip; returns (path, stale). Never the last one played when there is a choice."""
+    rng = rng or random.Random()
+    folder = clips_dir()
+    present = {p.name for p in folder.glob("*.wav")} if folder.is_dir() else set()
+    wanted = [c.file for c in clips.expected(settings)]
+    matching = [f for f in wanted if f in present]
+    stale = len(matching) < len(wanted)
+    # Stale clips keep playing until the developer renders (D31).
+    candidates = matching or sorted(present)
+    if not candidates:
+        raise PlayError("no clips: run developer-tags setup")
+    last_file = cache_dir() / "last"
+    last = last_file.read_text(encoding="utf-8").strip() if last_file.exists() else ""
+    if len(candidates) > 1 and last in candidates:
+        candidates = [c for c in candidates if c != last]
+    pick = rng.choice(candidates)
+    last_file.write_text(pick, encoding="utf-8")
+    return folder / pick, stale
+
+
+def player_command(clip: Path) -> list[str]:
+    override = os.environ.get("DEVELOPER_TAGS_PLAYER")  # test seam (D40)
+    if override:
+        return [*shlex.split(override), str(clip)]
+    if sys.platform == "win32":
+        path = str(clip).replace("'", "''")
+        script = f"(New-Object Media.SoundPlayer '{path}').PlaySync()"
+        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
+    if sys.platform == "darwin":
+        return ["afplay", str(clip)]
+    for player in ("paplay", "pw-play", "aplay"):
+        if shutil.which(player):
+            return [player, str(clip)]
+    raise PlayError("no audio player found (tried paplay, pw-play, aplay)")
+
+
+def start_detached(cmd: list[str]) -> None:
+    kwargs: dict = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "close_fds": True,
+    }
+    if sys.platform == "win32":
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS
+    else:
+        kwargs["start_new_session"] = True
+    subprocess.Popen(cmd, **kwargs)
+
+
+def stale_marker() -> Path:
+    return cache_dir() / "stale"
+
+
+def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
+    """Play one clip; returns a line describing the pick. Muted: nothing plays from the hook."""
+    if from_hook and settings.muted:
+        return "muted"
+    clip, stale = choose(settings)
+    marker = stale_marker()
+    if stale:
+        marker.write_text("", encoding="utf-8")
+    elif marker.exists():
+        marker.unlink()
+    by_file = {c.file: c.text for c in clips.expected(settings)}
+    line = f"{by_file.get(clip.name, '(stale clip)')} -> {clip}"
+    if not dry_run:
+        start_detached(player_command(clip))
+    return line

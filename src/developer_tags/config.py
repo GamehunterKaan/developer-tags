@@ -1,0 +1,124 @@
+"""Settings: folders, reading and writing config.toml (SPEC §6)."""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import platformdirs
+import tomli_w
+
+APP = "developer-tags"
+VERSION = 1
+
+DEFAULT_VOICE = "vivian"
+DEFAULT_STYLE = "Shouting with excitement, hype, like a rap producer tag."
+DEFAULT_TAGS = [
+    "{name} on the stack!",
+    "{name} made another one!",
+    "Pushed by {name}!",
+    "It's {name} in the repo!",
+    "{name}, ship it!",
+    "Another commit from {name}!",
+    "{name} is cooking again!",
+    "Fresh from {name}!",
+    "{name} on the branch!",
+    "Straight from {name}'s keyboard!",
+]
+
+
+class SettingsError(Exception):
+    """The settings file is missing, unreadable or from an unknown version."""
+
+
+def config_dir() -> Path:
+    # DEVELOPER_TAGS_CONFIG_DIR is a test seam (D40).
+    return Path(
+        os.environ.get("DEVELOPER_TAGS_CONFIG_DIR")
+        or platformdirs.user_config_dir(APP, appauthor=False)
+    )
+
+
+def cache_dir() -> Path:
+    # DEVELOPER_TAGS_CACHE_DIR is a test seam (D40).
+    return Path(
+        os.environ.get("DEVELOPER_TAGS_CACHE_DIR")
+        or platformdirs.user_cache_dir(APP, appauthor=False)
+    )
+
+
+def config_path() -> Path:
+    return config_dir() / "config.toml"
+
+
+def clips_dir() -> Path:
+    return cache_dir() / "clips"
+
+
+def log_path() -> Path:
+    return cache_dir() / "developer-tags.log"
+
+
+@dataclass
+class Tag:
+    text: str
+    style: str | None = None
+
+
+@dataclass
+class Settings:
+    name: str
+    voice: str = DEFAULT_VOICE
+    style: str = DEFAULT_STYLE
+    muted: bool = False
+    tags: list[Tag] = field(default_factory=lambda: [Tag(t) for t in DEFAULT_TAGS])
+    version: int = VERSION
+
+    def tag_style(self, tag: Tag) -> str:
+        return tag.style or self.style
+
+
+def load(path: Path | None = None) -> Settings:
+    path = path or config_path()
+    try:
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError as e:
+        raise SettingsError(f"no settings at {path}: run developer-tags setup") from e
+    except tomllib.TOMLDecodeError as e:
+        raise SettingsError(f"{path} is not valid TOML: {e}") from e
+    version = data.get("version")
+    if version != VERSION:
+        raise SettingsError(f"{path} has version {version!r}; this release reads version {VERSION}")
+    try:
+        tags = [Tag(t["text"], t.get("style")) for t in data.get("tags", [])]
+        return Settings(
+            name=data["name"],
+            voice=data.get("voice", DEFAULT_VOICE),
+            style=data.get("style", DEFAULT_STYLE),
+            muted=bool(data.get("muted", False)),
+            tags=tags,
+        )
+    except (KeyError, TypeError) as e:
+        raise SettingsError(f"{path} is missing a required field: {e}") from e
+
+
+def save(settings: Settings, path: Path | None = None) -> None:
+    path = path or config_path()
+    tags = []
+    for t in settings.tags:
+        entry = {"text": t.text}
+        if t.style:
+            entry["style"] = t.style
+        tags.append(entry)
+    data = {
+        "version": settings.version,
+        "name": settings.name,
+        "voice": settings.voice,
+        "style": settings.style,
+        "muted": settings.muted,
+        "tags": tags,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(tomli_w.dumps(data), encoding="utf-8")

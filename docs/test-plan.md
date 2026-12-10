@@ -47,5 +47,13 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_settings_defaults`: a fresh setup writes `version = 1`, the name, `vivian`, the default style and the ten default tags | SPEC §6, D19, D30, D38 | **LOCAL** |
 | `test_setup_uninstall_roundtrip`: with a throwaway `GIT_CONFIG_GLOBAL`, setup then uninstall leaves git config and folders byte-identical; the model cache is untouched | SPEC §7, D23, D32 | **LOCAL** |
 | `test_setup_rerun`: a second setup changes the name, renders only missing clips, leaves one hook | SPEC §7, D39 | **LOCAL** |
+| `test_hook_survives_missing_interpreter`: the hook's Python is gone → the push still succeeds | SPEC §3, D8, D41 | **LOCAL** |
+| `test_hook_prints_stale_line`: stale marker present → the push output says to run render | SPEC §4, D31, D37 | **LOCAL** |
+| `test_install_refuses_other_hooks_folder` and `test_setup_refuses_other_hooks_folder`: another global hooks folder → nothing changes, the line to add is printed | SPEC §3, D22 | **LOCAL** |
+| `test_setup_prefills_git_name`: an empty answer takes git's user.name | SPEC §6, D4 | **LOCAL** |
+| `test_play_from_hook_muted`, `test_off_on`: muted → the hook plays nothing; plain `play` still does | SPEC §5, D21 | **LOCAL** |
+| `test_stale_clips_still_play_and_mark`: after a name change the old clips play and the stale marker is written | SPEC §4, D31 | **LOCAL** |
+| `test_settings_reads_version_1_file`, `test_settings_rejects_unknown_version` | SPEC §6, D30 | **LOCAL** |
+| `test_play_without_setup_fails_cleanly`: `play` explains; `play --from-hook` exits 0 | SPEC §5, D8 | **LOCAL** |
 | `test_render_default_tags` (`-m model`): setup renders all ten default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

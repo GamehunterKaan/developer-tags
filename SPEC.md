@@ -62,8 +62,9 @@ developer tags installs one global hooks folder and points git at it with
 4. Prints the stale-clips line if `<cache folder>/stale` exists (§4, D31).
 5. Exits with the repo hook's exit code, or 0 when there is none (D25).
 
-`setup` writes the script with the cache folder's path filled in, so the hook needs no Python to
-run steps 1-4.
+`setup` writes the script with the cache folder's path and the absolute path of developer tags'
+own Python interpreter filled in (`<python> -m developer_tags play --from-hook`), so the hook needs
+no Python for steps 1-4 and works whatever `PATH` git runs with (D41).
 
 The tag plays when the push **starts**, not when it succeeds: a push the remote rejects still
 plays one (D5). A push the repo's own pre-push hook stops plays nothing (D36).
@@ -118,14 +119,18 @@ platform's own player, started detached so the hook can exit (D37):
 - Linux: the first of `paplay`, `pw-play`, `aplay` found on `PATH`.
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
+
+Test seams (D40): `DEVELOPER_TAGS_CONFIG_DIR` and `DEVELOPER_TAGS_CACHE_DIR` replace the two
+folders; `DEVELOPER_TAGS_PLAYER` replaces the player with a command that gets the clip path as its
+last argument. The tests use them; they are not documented for users.
 `--from-hook` writes errors to the log (§9) instead of the terminal and never exits non-zero.
 When muted (`off`), `play --from-hook` does nothing; a plain `play` still plays.
 
 ## 6. Settings
 
 One TOML file in the OS's config folder (D20), e.g. `~/.config/developer-tags/config.toml` on Linux,
-`%APPDATA%\developer-tags\config.toml` on Windows. Clips, the last-played marker and the log live
-in the OS's cache folder. Exact paths come from the platform's standard folders.
+`%LOCALAPPDATA%\developer-tags\config.toml` on Windows (D43). Clips, the last-played marker, the stale
+marker and the log live in the OS's cache folder (`%LOCALAPPDATA%\developer-tags\Cache` on Windows). Exact paths come from the platform's standard folders.
 
 ```toml
 version = 1
@@ -165,7 +170,7 @@ The CLI is `developer-tags` (D15, D21):
 
 | Command | Does | Milestone |
 |---|---|---|
-| `setup` | asks the name (prefilled from git), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `setup [--name NAME]` | asks the name (prefilled from git; `--name` skips the question, D42), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
 | `uninstall` | removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
 | `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
@@ -201,11 +206,13 @@ All owned by track A in M0 (D35).
 |---|---|
 | `src/developer_tags/cli.py` | the `developer-tags` commands (§7) |
 | `src/developer_tags/config.py` | settings: paths, reading and writing `config.toml`, versions (§6) |
-| `src/developer_tags/render.py` | the engine: model download, device, clip names, rendering (§4); the only module that imports torch |
+| `src/developer_tags/clips.py` | clip names, the model id and its pinned revision (§4); shared by render and play |
+| `src/developer_tags/render.py` | the engine: model download, device, rendering (§4); the only module that imports torch |
 | `src/developer_tags/play.py` | picking and playing a clip (§5); imports nothing heavy |
 | `src/developer_tags/hook.py` | the `pre-push` script text, installing and removing it and `core.hooksPath` (§3) |
-| `tests/` | pytest; nothing here loads the model unless marked `model` |
+| `tests/` | pytest; nothing here loads the model unless marked `model`; `fake_player.py` stands in for the audio player |
 | `scripts/gate.py` | the gate (§12) |
+| `scripts/pre-push` | the repo's own pre-push hook, which runs the gate; copy it to `.git/hooks/` once per clone |
 
 ## 11. Roadmap
 

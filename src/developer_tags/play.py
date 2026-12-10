@@ -91,5 +91,8 @@ def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
     by_file = {c.file: c.text for c in clips.expected(settings)}
     line = f"{by_file.get(clip.name, '(stale clip)')} -> {clip}"
     if not dry_run:
-        start_detached(player_command(clip))
+        cmd = player_command(clip)
+        if settings.duck:  # lower other audio around the player, in the detached process (D61)
+            cmd = [sys.executable, "-m", "developer_tags.duck", str(settings.duck_level), *cmd]
+        start_detached(cmd)
     return line

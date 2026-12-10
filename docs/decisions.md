@@ -327,3 +327,31 @@ spoken-name setting (the main session's first idea) was dropped: nothing shows t
 **D59. The LICENSE names Kaan as copyright holder (the product owner, 2026-12-10).** The draft said
 "developer tags contributors"; the answer: "Kaan". *Decision:* `Copyright (c) 2026 Kaan`, MIT.
 *The price:* outside contributions later keep their own copyright under the same license.
+
+**D60. Another project's name is removed from the public repo and its history (the product owner,
+2026-12-10).**
+Asked whether only "BG" was mentioned; it wasn't. *Decision:* reword it ("another project") in
+every commit and force-push. *The price:* every commit hash from 16db934 (now 3f0e061) on changed; old hashes
+quoted anywhere outside the repo no longer resolve.
+
+**D61. Lowering other audio while a tag plays: Windows, Linux and macOS (the product owner,
+2026-12-10).** *Decision:* Windows lowers every other app's audio session (pycaw, WASAPI); Linux
+lowers every other PulseAudio/PipeWire stream (`pactl`), and does nothing without a sound server;
+macOS lowers the Music and Spotify apps' own volume through AppleScript, only when they're already
+running. Lowering, playing and restoring all happen in the detached player process, so a push
+waits for none of it. *The price:* a new Windows-only dependency (pycaw); on macOS other apps are
+not lowered, and the first use asks for Automation permission.
+
+**D62. Other audio goes to 30% of its volume (the main session's recommendation, taken by the
+product owner, 2026-12-10).** *Decision:* `duck_level = 0.3` in config.toml, changeable there.
+The volumes before lowering are saved to a file in the cache folder and restored when the tag
+ends; a leftover file (a player killed mid-tag) is restored on the next play, on `duck off` and on
+`uninstall`. A tag that starts while another is lowering doesn't save again, so the second can't
+save 30% as the original. *The price:* if the player is killed, other audio stays low until the
+next tag or `duck off`.
+
+**D63. Setup asks whether to lower other audio; off by default (the product owner, 2026-12-10).**
+*Decision:* setup asks once ("Lower other audio while a tag plays? [y/N]") when run in a terminal
+and no `--duck` / `--no-duck` was given; a re-run keeps the stored answer as its default.
+`developer-tags duck on` / `duck off` change it later. The setting doesn't change any clip.
+*The price:* one more question at setup.

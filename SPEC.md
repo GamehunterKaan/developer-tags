@@ -122,9 +122,25 @@ platform's own player, started detached so the hook can exit (D37):
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
 
+**Lowering other audio** (`duck = true`, D61-D63). The detached process becomes
+`python -m developer_tags.duck LEVEL <player...>`: it lowers other audio to `duck_level` of its
+volume, runs the player, and restores. A push waits for none of it.
+
+- Windows: every other app's audio session (WASAPI, through pycaw), lowered before the player
+  starts so the tag's own session is untouched.
+- Linux: every PulseAudio or PipeWire stream (`pactl`); nothing without a sound server.
+- macOS: the Music and Spotify apps' own volume (AppleScript), only when already running; other
+  apps aren't lowered. The first use asks for Automation permission.
+
+The volumes before lowering go to `<cache folder>/duck.json`. A tag starting while another is
+lowering doesn't save again; the last one to end restores. A file left by a killed player (older
+than 60 s) is restored by the next tag, `duck off` and `uninstall`. Each call to the OS gets 5 s;
+failing to lower or restore is logged and never stops the tag.
+
 Test seams (D40): `DEVELOPER_TAGS_CONFIG_DIR` and `DEVELOPER_TAGS_CACHE_DIR` replace the two
 folders; `DEVELOPER_TAGS_PLAYER` replaces the player with a command that gets the clip path as its
-last argument. The tests use them; they are not documented for users.
+last argument; `DEVELOPER_TAGS_DUCK_LOG` replaces lowering and restoring with lines written to that
+file. The tests use them; they are not documented for users.
 `--from-hook` writes errors to the log (§9) instead of the terminal and never exits non-zero.
 When muted (`off`), `play --from-hook` does nothing; a plain `play` still plays.
 
@@ -140,6 +156,8 @@ name = "Kaan"
 voice = "vivian"
 style = "Shouting with excitement, hype, like a rap producer tag."
 muted = false
+duck = false        # lower other audio while a tag plays (§5)
+duck_level = 0.3    # to 30% of its volume
 
 [[tags]]
 text = "{name} on the stack!"
@@ -172,11 +190,12 @@ The CLI is `developer-tags` (D15, D21):
 
 | Command | Does | Milestone |
 |---|---|---|
-| `setup [--name NAME]` | asks the name (prefilled from git; `--name` skips the question, D42), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `setup [--name NAME] [--duck \| --no-duck]` | asks the name (prefilled from git; `--name` skips the question, D42) and, in a terminal, whether to lower other audio (default: the stored answer, else no; D63), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
-| `uninstall` | removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
+| `uninstall` | restores anything left lowered (§5), removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
 | `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
 | `off` / `on` | mute / unmute | M1 |
+| `duck on` / `duck off` | lower other audio while a tag plays, or not (§5); `off` restores anything left lowered | after M1 (D61) |
 
 ## 8. Install, upgrade, uninstall
 
@@ -222,7 +241,7 @@ All owned by track A in M0 (D35).
 
 - [x] `setup` on a throwaway git config renders every default tag (188084a; `test_render_default_tags`).
 - [x] A push plays a clip, heard by the product owner, and the hook adds under 300 ms to the push
-      (225 ms; heard on the first push to GitHub, 2026-12-10, 16db934).
+      (225 ms; heard on the first push to GitHub, 2026-12-10, 3f0e061).
 - [x] The repo's own pre-push hook still runs, and its exit code still decides the push (188084a).
 - [x] A push that sends nothing plays no clip (188084a).
 - [x] `play --dry-run` names a valid clip, never the same one twice in a row (188084a).
@@ -231,7 +250,7 @@ All owned by track A in M0 (D35).
 **M1: every platform, everyday use**
 
 - [x] The tests pass on Linux (`devtags-linux`, with the model) and macOS (the Intel VM, without
-      the model) (16db934, D56).
+      the model) (3f0e061, D56).
 - [x] `render`, `off` / `on` (188084a, built early).
 - [x] `setup` refuses when another global `core.hooksPath` exists (D22) (188084a, built early).
 - [x] The stale-clips hint (D31) (188084a, built early).

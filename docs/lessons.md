@@ -63,6 +63,13 @@ session the same afternoon.
 - **`paplay` can be installed with no sound server running** (a headless Ubuntu with
   `pulseaudio-utils`): it fails with "Connection refused" at once. Picking the first player on
   `PATH` played nothing; the player now tries each one found until one plays (2026-12-10).
+- **PulseAudio remembers a volume per app name** (module-stream-restore). Lowering one `paplay`
+  stream made the next `paplay` stream, the tag's own, start at 30% too. Real music apps have
+  their own names, so only a test whose "other media" is also `paplay` sees it: give it its own
+  name (`paplay -n other`) (2026-12-10).
+- **AppleScript to an app over SSH hangs on a Mac**: the first Apple Event from a new parent needs
+  Automation permission, and an SSH session can't show the prompt. `osascript` printed nothing and
+  never returned; lowering on macOS can only be checked at the Mac's own screen (2026-12-10).
 - **The macOS VM is an Intel Mac, and PyTorch for Intel Macs stops at 2.2.2.** developer tags needs
   2.9 or newer, so only the tests without the model run there (install with `--no-deps`).
 - **The macOS VM's current disk carries weeks of changes after its newest snapshot**

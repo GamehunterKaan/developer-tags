@@ -6,7 +6,6 @@ import argparse
 import shutil
 import subprocess
 import sys
-import time
 from pathlib import Path
 
 from . import config, hook
@@ -26,11 +25,9 @@ def _ask_name(default: str) -> str:
             return answer
 
 
-def _log(message: str) -> None:
-    path = config.log_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+def _ask_duck(default: bool) -> bool:
+    answer = input(f"Lower other audio while a tag plays? [{'Y/n' if default else 'y/N'}]: ")
+    return answer.strip().lower().startswith("y") if answer.strip() else default
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
@@ -49,6 +46,10 @@ def cmd_setup(args: argparse.Namespace) -> int:
     if settings is None:
         settings = Settings(name=name)
     settings.name = name
+    if args.duck is not None:
+        settings.duck = args.duck
+    elif sys.stdin.isatty():  # D63: asked once; a re-run keeps the stored answer as default
+        settings.duck = _ask_duck(settings.duck)
     config.save(settings)
     print(f"settings: {config.config_path()}")
     print(f"hook: {hook.install()}")
@@ -74,7 +75,7 @@ def cmd_play(args: argparse.Namespace) -> int:
         try:
             play.play(config.load(), from_hook=True, dry_run=args.dry_run)
         except Exception as e:  # noqa: BLE001
-            _log(f"play --from-hook: {type(e).__name__}: {e}")
+            config.log(f"play --from-hook: {type(e).__name__}: {e}")
         return 0
     try:
         print(play.play(config.load(), from_hook=False, dry_run=args.dry_run))
@@ -92,6 +93,22 @@ def _set_muted(muted: bool) -> int:
     return 0
 
 
+def cmd_duck(args: argparse.Namespace) -> int:
+    from . import duck
+
+    settings = config.load()
+    settings.duck = args.state == "on"
+    config.save(settings)
+    if not settings.duck:
+        duck.restore_leftover()
+    print(
+        f"other audio is lowered to {settings.duck_level:.0%} while a tag plays"
+        if settings.duck
+        else "other audio is left alone"
+    )
+    return 0
+
+
 def _model_cache() -> Path | None:
     try:
         from huggingface_hub.constants import HF_HUB_CACHE
@@ -104,6 +121,9 @@ def _model_cache() -> Path | None:
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
+    from . import duck
+
+    duck.restore_leftover()  # before the state file goes with the cache folder
     if hook.uninstall():
         print("removed the hook and git's core.hooksPath setting")
     config_file = config.config_path()
@@ -132,6 +152,11 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("setup", help="ask your name, install the hook, render the tags")
     s.add_argument("--name", help="your name, as the tags should say it (skips the question)")
+    s.add_argument(
+        "--duck",
+        action=argparse.BooleanOptionalAction,
+        help="lower other audio while a tag plays (skips the question)",
+    )
     s.set_defaults(func=cmd_setup)
     s = sub.add_parser("render", help="render missing clips after editing the settings")
     s.set_defaults(func=cmd_render)
@@ -143,6 +168,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=lambda a: _set_muted(True))
     s = sub.add_parser("on", help="unmute")
     s.set_defaults(func=lambda a: _set_muted(False))
+    s = sub.add_parser("duck", help="lower other audio while a tag plays: on or off")
+    s.add_argument("state", choices=["on", "off"])
+    s.set_defaults(func=cmd_duck)
     s = sub.add_parser("uninstall", help="remove the hook, settings and clips; keep the model")
     s.set_defaults(func=cmd_uninstall)
     return p

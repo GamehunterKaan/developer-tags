@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import time
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +15,7 @@ APP = "developer-tags"
 VERSION = 1
 
 DEFAULT_VOICE = "vivian"
+DEFAULT_DUCK_LEVEL = 0.3  # other audio while a tag plays (D62)
 DEFAULT_STYLE = "Shouting with excitement, hype, like a rap producer tag."
 DEFAULT_TAGS = [
     "{name} on the stack!",
@@ -61,6 +63,13 @@ def log_path() -> Path:
     return cache_dir() / "developer-tags.log"
 
 
+def log(message: str) -> None:
+    path = log_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as f:
+        f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {message}\n")
+
+
 @dataclass
 class Tag:
     text: str
@@ -73,6 +82,8 @@ class Settings:
     voice: str = DEFAULT_VOICE
     style: str = DEFAULT_STYLE
     muted: bool = False
+    duck: bool = False  # lower other audio while a tag plays (D61-D63)
+    duck_level: float = DEFAULT_DUCK_LEVEL
     tags: list[Tag] = field(default_factory=lambda: [Tag(t) for t in DEFAULT_TAGS])
     version: int = VERSION
 
@@ -98,6 +109,8 @@ def load(path: Path | None = None) -> Settings:
             voice=data.get("voice", DEFAULT_VOICE),
             style=data.get("style", DEFAULT_STYLE),
             muted=bool(data.get("muted", False)),
+            duck=bool(data.get("duck", False)),
+            duck_level=float(data.get("duck_level", DEFAULT_DUCK_LEVEL)),
             tags=tags,
         )
     except (KeyError, TypeError) as e:
@@ -118,6 +131,8 @@ def save(settings: Settings, path: Path | None = None) -> None:
         "voice": settings.voice,
         "style": settings.style,
         "muted": settings.muted,
+        "duck": settings.duck,
+        "duck_level": settings.duck_level,
         "tags": tags,
     }
     path.parent.mkdir(parents=True, exist_ok=True)

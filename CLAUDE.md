@@ -61,7 +61,7 @@ render, clip, hook, mute. The product is "developer tags"; the package and comma
 - **Main session:** the session the user names as main.
 - **Shared notes folder:** `D:\Projects\developer-tags-notes\` (outside git).
 - **Gate:** `python scripts/gate.py` must pass before a push that changes more than docs.
-- **Push:** `git pull --rebase && git push` to the private repo GamehunterKaan/developer-tags.
+- **Push:** `git pull --rebase && git push` to the public repo GamehunterKaan/developer-tags.
 - **Build parallelism on a shared machine:** one model render at a time (each loads about 4.3 GB).
 - **Issues:** none (D57); remaining work lives in SPEC §11 and §13, a track's checklist in its file
   in the shared notes folder, e.g. `m0-track-a.md`.

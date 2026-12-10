@@ -112,9 +112,6 @@ Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render
 - **If you already use a global hooks folder**, `setup` changes nothing and prints the one line to
   add to your own pre-push hook.
 - The tag plays when the push starts, so a push the remote rejects still plays one.
-- The model sometimes runs on and renders a long clip. Delete that clip from the cache folder and
-  run `developer-tags render`.
-
 ## License
 
 MIT. The Qwen3-TTS model is Apache-2.0.

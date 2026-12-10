@@ -1,0 +1,223 @@
+# Decision log
+
+Why developer tags is built the way it is. SPEC.md says *what*; this file says *why*, so nobody
+re-argues a settled choice without knowing its reason.
+
+- Read the relevant entries before proposing to change a decision.
+- Decisions are made with the product owner in numbered question rounds. Append the outcome here
+  and update SPEC.md in the same commit.
+- To reverse a decision, add an entry naming the one it supersedes; the old one stays.
+
+D1-D39 come from the start-project interview (2026-12-10): six rounds of questions (Q1-Q45) and
+three spikes run on the product owner's Windows PC. The recommendations were the interviewing
+session's own; no advisor was used (D32). Numbers: D40-D49 belong to track A, D50 and up to the main
+session (D35).
+
+**D1. developer tags is published for other developers (the product owner, 2026-12-10).** Q1: just
+the product owner, or published? *Decision:* published, open source, for any developer who wants it.
+*The price:* install, uninstall, compatibility of the settings file and the README all matter from
+the start (D14, D23, D30); a private script could have skipped them.
+
+**D2. It runs on Windows, macOS and Linux; Windows first (the product owner, 2026-12-10).** Q2.
+*Decision:* all three. M0 is Windows only (this PC); M1 brings Linux and macOS (D33). *The price:*
+three audio players to support and test; macOS only through a VM (D17).
+
+**D3. A list of tag lines, spoken by a local text-to-speech model that can sound emotional (the
+product owner, 2026-12-10).** Q3 offered system TTS, user-supplied clips or both; the answer was
+none of them: "list of template lines, with local and voice models that can simulate emotions".
+*Decision:* the developer writes tags; a local model renders them with a style (D18). No
+user-supplied audio clips. *The price:* a multi-GB model download (D10) and a minutes-long setup,
+instead of a flat but instant system voice.
+
+**D4. The name comes from the settings file only (the product owner, 2026-12-10).** Q4 offered git
+`user.name`, the settings, or the commit author. *Decision:* the settings file's `name` (Q4 b).
+`setup` prefills its prompt with `git config user.name` (Q42), but after that only the settings
+count. *The price:* a developer who changes their git name must change it here too.
+
+**D5. The tag plays when a push starts, via pre-push (the product owner, 2026-12-10).** Spike: on git
+2.55.0.windows.3, `pre-push` fires on every push, including a push the remote rejects
+(non-fast-forward); its input is empty when the push sends nothing. `reference-transaction` fires
+(`committed` on `refs/remotes/...`) only after a successful push, but also on a push that sends
+nothing. *Decision:* play from `pre-push` (Q5 a); skip when its input is empty. *The price:* a push
+the remote rejects still plays a tag. Success-only would need two hooks and state between them;
+not planned.
+
+**D6. First release: on every push that sends something, a random tag with your name, without
+slowing the push (the product owner, 2026-12-10).** Q6. *Decision:* that sentence; non-goals: a
+GUI, server-side or CI sounds, sounds on commit or pull. "From any repo on this machine" was
+narrowed by D13. *The price:* none beyond the non-goals.
+
+**D7. The push path never loads the model; tags are rendered once and cached (the product owner,
+2026-12-10).** Stated as settled in round 2; the product owner did not object. Follows from D4 (the
+name is fixed, so every clip can be rendered ahead) and from model load times of 10-70 s (D11,
+D18). *Decision:* `setup` and `render` render clips; a push only plays one. *The price:* editing the
+tag list needs a render step before the new tags play.
+
+**D8. developer tags never blocks, slows or fails a push; without clips it is silent (the product
+owner, 2026-12-10).** Stated as settled in round 2. Spike: a hook that starts a detached child
+process returned and the push finished in about 390 ms; the child kept running after git exited.
+Starting the Windows player detached from Python returned in 34 ms. *Decision:* the hook adds under
+300 ms; any developer-tags failure leaves the push untouched. *The price:* failures are silent at
+push time; they go to a log (D25).
+
+**D9. Rendering must work on a CPU-only laptop (the product owner, 2026-12-10).** Q7 a. *Decision:*
+CPU must work; a GPU is used when present (D39). *The price:* setup takes minutes on CPU (D18).
+
+**D10. A one-time download of a few GB is acceptable (the product owner, 2026-12-10).** Q8 a.
+*Decision:* PyTorch plus model weights, several GB, once. *The price:* first setup is slow on a slow
+connection.
+
+**D11. Spike: Chatterbox runs on this CPU (the product owner asked for the spike now, 2026-12-10).**
+Q9 a: test now rather than in M0. Measured on the product owner's Windows PC (16 threads, no
+GPU), `chatterbox-tts` 0.1.7, PyTorch 2.6.0+cpu, Python 3.11: original model load 13.2 s, renders
+6.5 s for a ~1.2 s line (16.3 s for the first); Turbo load 10.5 s, renders 2.8-6.4 s for 1.3-3.4 s
+lines. Weights about 3 GB (original) and 4 GB (Turbo). Gotchas: it crashed until `setuptools<81`
+was installed (its watermarker imports `pkg_resources`); it pins `transformers==5.2.0` and adds an
+inaudible watermark to every clip; the project was retired in August 2026. *Decision:* Chatterbox
+is viable on CPU; the engine choice is D18. *The price:* the spikes left about 7 GB of
+Chatterbox weights and 6.7 GB of Qwen weights in the product owner's Hugging Face cache.
+
+**D12. Only the engine's built-in voices; no cloned real people, no real producers' tags (the
+product owner, 2026-12-10).** Q10 a. *Decision:* built-in voices only in the first release; never
+ship a cloned voice of a real person or a real producer's tag line. *The price:* developers can't
+use their own voice yet; cloning their own voice is later work.
+
+**D13. One global hooks folder that chains to each repo's own hook; repos with their own hooks
+folder stay silent (the product owner, 2026-12-10).** Spike (git 2.55): with a global
+`core.hooksPath`, a repo's `.git/hooks/pre-push` no longer runs; a repo that sets its own
+`core.hooksPath` (husky-style) overrides the global one and the global hook does not run. Q11 a.
+*Decision:* global `core.hooksPath`; our hook runs the repo's own `pre-push` (D37). Amends D6's
+"from any repo on this machine". *The price:* husky-style repos play nothing; per-repo install
+(Q11 c) is later work.
+
+**D14. Installed as a Python package with pipx or uv (the product owner, 2026-12-10).** Q12 a. Every
+candidate engine is Python. *Decision:* `pipx install developer-tags` or `uv tool install
+developer-tags`. *The price:* needs Python on the machine; the environment carries PyTorch (about
+1.2 GB on Windows).
+
+**D15. The tool is called developer tags: package and command `developer-tags` (the product owner,
+2026-12-10).** Q13 (the product owner's own name), Q17 b. `developer-tags` was free on PyPI on
+2026-12-10. *Decision:* package `developer-tags`, command `developer-tags`, import
+`developer_tags`. *The price:* a long command to type; only `setup` and `render` are typed often.
+
+**D16. MIT licence (the product owner, 2026-12-10).** Q14 a. *Decision:* MIT. *The price:* none;
+compatible with the engine's Apache-2.0 code and weights (D18).
+
+**D17. Test machines: this Windows PC, WSL Ubuntu, and the macOS 15 VMware VM (the product owner,
+2026-12-10).** Q15, Q18: "its already set up you can just use it". Found: `C:\macos-vm\vm\macOS
+15\macOS 15.vmx`, guest `darwin24-64`, 6 vCPUs, 16 GB, HD audio, NAT, two snapshots; WSL has
+Ubuntu (WSL 2). *Decision:* these are the venues; the VM is restored to a snapshot before and
+after use (D32). *The price:* no real Mac and no GPU on macOS, so Mac speed is measured in a VM.
+
+**D18. Engine: Qwen3-TTS 1.7B CustomVoice (the product owner, 2026-12-10).** Research (2026-12-10):
+of the local models with emotion control, Chatterbox (MIT, retired) and Qwen3-TTS (Apache-2.0,
+maintained, official support CUDA only) fit a published, permissive, CPU-capable tool; others had
+non-commercial weights, no emotion control, or no CPU path. Spike, same PC, `qwen-tts` 0.1.1,
+PyTorch 2.15.0+cpu, Python 3.12: 0.6B load 43.6 s (first load, includes download), renders
+4.5-5.2 s for 2.0-2.3 s lines, 2.4 GB; 1.7B load 68.2 s, renders 4-8 s for 1.2-2.5 s lines, 4.3 GB;
+one 1.7B render ran on to 16.7 s for a 2 s line. The two engines can't share one environment
+(`transformers==5.2.0` against `==4.57.3`). Q16 chose Chatterbox Turbo "right now but lets try qwen
+too"; Q28 chose Qwen 1.7B; after hearing ten tags from each, the product owner confirmed "Qwen 1.7B,
+vivian". *Decision:* Qwen3-TTS 1.7B CustomVoice, one engine. *The price:* the largest download and
+slowest load of the candidates, an occasional long clip (D34), and no CPU support promised by
+the vendor.
+
+**D19. Ten original default tags, played at random, never the same twice in a row (the product
+owner, 2026-12-10).** Q19 a, Q41. *Decision:* the ten tags in SPEC §6, plus any the developer
+adds. *The price:* with one tag in the list the "never twice" rule can't hold; it then repeats.
+
+**D20. Settings in one TOML file in the OS's config folder; clips in its cache folder (the product
+owner, 2026-12-10).** Q20 a. *Decision:* `config.toml` under the platform's config folder; clips,
+the last-played marker and the log under its cache folder. *The price:* paths differ per OS; the
+docs must list them.
+
+**D21. The CLI: setup, render, play, off/on, uninstall (the product owner, 2026-12-10).** Q21.
+*Decision:* exactly these, with `play --dry-run` printing its pick without playing. *The price:*
+editing tags means editing TOML by hand; no `add` command.
+
+**D22. setup refuses when another global hooks folder exists (the product owner, 2026-12-10).**
+Q22 a. *Decision:* change nothing and print the line to add to the developer's own pre-push hook
+(`developer-tags play --from-hook &`). Never edit files developer tags didn't create. *The price:*
+those developers wire it up by hand, without the chaining and empty-push check of our hook.
+
+**D23. uninstall keeps the model weights (the product owner, 2026-12-10).** Q23 a. *Decision:*
+remove the hook, the git setting, the settings and the clips; keep the weights in the shared
+Hugging Face cache, printing their path and size. *The price:* 4.3 GB stays until the developer
+deletes it.
+
+**D24. Everything stays on the machine; no telemetry (the product owner, 2026-12-10).** Q24.
+*Decision:* local files only; the only network use is the model download, with Hugging Face
+telemetry off. *The price:* no usage data, ever.
+
+**D25. Trust: pinned model, safetensors only, a hook that reads nothing and never changes git's
+result (the product owner, 2026-12-10).** Q25. *Decision:* SPEC §9. *The price:* a model update
+needs a developer-tags release that moves the pin (and re-renders, D31).
+
+**D26. Proof: automated tests without ears before every push; model and listening checks before a
+milestone closes (the product owner, 2026-12-10).** Q26 a, Q37 a. *Decision:* `python
+scripts/gate.py` (ruff format, ruff lint, pytest without the model) before every push; `pytest -m
+model` and a listening checklist per OS by hand before a milestone closes; no CI for now. *The
+price:* a regression in rendering can land between milestone closes.
+
+**D27. Published as a public GitHub repo and a PyPI release in M2 (the product owner,
+2026-12-10).** Q27 a. *Decision:* both, each with the product owner's go-ahead at the time.
+*The price:* none until M2.
+
+**D28. Glossary: tag, tag list, style, voice, engine, render, clip, hook, mute (the product owner,
+2026-12-10).** Q29. *Decision:* SPEC §1's definitions. *The price:* none.
+
+**D29. No deadline and no budget (the product owner, 2026-12-10).** Q30. *Decision:* a hobby
+project at the product owner's pace; everything runs locally at $0. *The price:* nothing paid can
+be planned in (cloud test machines, a real Mac).
+
+**D30. The settings file is a public interface with a version (the product owner, 2026-12-10).**
+Q31 a. *Decision:* `version = 1` is required; every later release reads every earlier version.
+*The price:* format changes need a reader for each old version.
+
+**D31. After an upgrade, stale clips keep playing and the hook says to run render (the product
+owner, 2026-12-10).** Q32 a. *Decision:* old clips still play; one line, "clips are stale: run
+developer-tags render", in the push output; nothing re-renders on its own. *The price:* until the
+developer runs render, new or changed tags don't play.
+
+**D32. One building session, no advisor, notes outside git, the real git config off-limits (the
+product owner, 2026-12-10).** Q33, with "advisor is not needed in this project". *Decision:* the
+product owner decides design; one session builds; no advisor session (sessions recommend
+themselves and say so); shared notes in `D:\Projects\developer-tags-notes\`; tests never touch the
+real global git config (they use `GIT_CONFIG_GLOBAL`), and the macOS VM is used only between
+snapshot restores. *The price:* no second opinion on design questions.
+
+**D33. Milestones: M0 a tag on push on Windows; M1 every platform; M2 published (the product
+owner, 2026-12-10).** Q34. *Decision:* SPEC §11. *The price:* nobody else can install it until M2.
+
+**D34. Long renders are kept as they are (the product owner, 2026-12-10).** Q35 offered a 6 s cap
+with up to three re-renders. *Decision:* no cap, no retry (Q35 b); M0's first acceptance box no
+longer checks clip length. *The price:* now and then a tag runs on (16.7 s was seen); the developer
+deletes the clip and runs render, or lives with it.
+
+**D35. M0 is one track, A, owning the whole repo (the product owner, 2026-12-10).** Q36.
+*Decision:* track A owns `src/developer_tags/`, `tests/`, `scripts/`; critical path hook and play →
+render → setup/uninstall; numbers D40-D49 for track A, D50 and up for the main session. *The
+price:* no parallel work in M0.
+
+**D36. The tag plays only after the repo's own pre-push hook passes (the product owner,
+2026-12-10).** Q38 a. *Decision:* run the repo's hook first; play only if it exits 0. *The price:*
+a slow repo hook delays the tag.
+
+**D37. The hook is a POSIX shell script that chains, then starts play detached (the product
+owner, 2026-12-10).** Q39. *Decision:* SPEC §3: read the input, skip when empty, run
+`$(git rev-parse --git-common-dir)/hooks/pre-push` with the same input and arguments, start
+`developer-tags play --from-hook` detached, exit with the repo hook's code. *The price:* depends on
+`sh` (Git for Windows bundles it); the stale-clips line has to be printed by the script, since
+`play` runs detached (SPEC §4; the interviewing session's reading of D31 with D37).
+
+**D38. Default voice vivian, default style "Shouting with excitement, hype, like a rap producer
+tag." (the product owner, 2026-12-10).** Q40 changed to a female voice; the product owner heard
+serena, vivian, ono_anna and sohee, then ten tags in vivian, and chose vivian. *Decision:* those
+defaults; any tag may set its own style. *The price:* vivian is not a native English voice on
+paper; other voices are one settings line away.
+
+**D39. Clips named by a hash of their inputs; GPU if present, else CPU; setup safe to re-run (the
+product owner, 2026-12-10).** Q43, Q44, Q45. *Decision:* clip name = hash of tag text, name, style,
+voice, model revision; render on CUDA when available, else CPU float32; model pinned to the commit
+current when M0 is built; re-running setup updates the name, renders only what's missing and
+re-checks the hook. *The price:* a changed style or name re-renders the affected clips.

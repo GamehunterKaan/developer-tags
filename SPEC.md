@@ -1,0 +1,263 @@
+# developer tags: specification
+
+**Status:** M0 not started (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
+
+## 1. Concept
+
+Rap producers open their tracks with a short spoken **tag** ("... on the beat!"). developer tags
+gives developers the same moment on `git push`: every push that sends something plays a short,
+hyped spoken line with the developer's name, picked at random from their **tag list**, e.g.
+"Kaan on the stack!" or "Kaan made another one!". It is an open-source tool for any developer
+(D1), on Windows, macOS and Linux (D2), and runs entirely on the developer's machine (D24).
+
+The voice comes from a local text-to-speech model that can be told *how* to speak a line (D3,
+D18). Lines are rendered once at setup and saved as clips, so a push only plays a file (D7).
+
+**Non-goals** (D6): a GUI; server-side or CI sounds; sounds on commit, pull or any git event
+other than push; recorded audio clips supplied by the user (D3); cloned voices of real people
+and real producers' tag lines (D12).
+
+Glossary (D28). Use these words in code, CLI output, docs and logs:
+
+- **tag**: one spoken line template, with `{name}` where the developer's name goes, e.g.
+  `"{name} on the stack!"`.
+- **tag list**: the developer's tags, in the settings file.
+- **style**: how a tag is spoken: a plain-words instruction to the engine, e.g. "Shouting with
+  excitement, hype, like a rap producer tag."
+- **voice**: one of the engine's built-in speakers, e.g. `vivian`.
+- **engine**: the text-to-speech model that renders tags (Qwen3-TTS 1.7B CustomVoice).
+- **render**: turn a tag, with the name, style and voice, into a clip.
+- **clip**: one rendered WAV file in the cache folder.
+- **hook**: the `pre-push` script git runs, installed by developer tags.
+- **mute**: `developer-tags off`; the hook stays installed but plays nothing.
+
+## 2. Architecture
+
+One Python package, `developer-tags`, installed with `pipx install developer-tags` or
+`uv tool install developer-tags` (D14). It has three parts:
+
+| Part | Runs | Owns | When it is down |
+|---|---|---|---|
+| **CLI** (`developer-tags ...`) | when the developer runs it | settings, clips, the hook file, the `core.hooksPath` setting | nothing plays new tags; pushes work |
+| **Engine** (Qwen3-TTS, inside the CLI's environment) | only during `setup` and `render` | the model weights, in the shared Hugging Face cache | no new clips; existing clips still play |
+| **Hook** (shell script) | on every `git push` | nothing; reads the settings' mute flag and clips through `play` | the push behaves as if developer tags were not installed |
+
+The push path never loads the engine (D7): the hook starts `developer-tags play --from-hook`
+detached and returns. A push is never blocked, slowed by more than 300 ms or failed by
+developer tags (D8). When setup has not run, or no clip exists, a push is silent (D8).
+
+## 3. The hook
+
+developer tags installs one global hooks folder and points git at it with
+`git config --global core.hooksPath <config folder>/hooks` (D13). The folder holds one file,
+`pre-push`, a POSIX shell script; Git for Windows runs it with its bundled `sh` (D37). It:
+
+1. Reads git's pre-push input (one line per ref being pushed). Empty input means the push sends
+   nothing ("Everything up-to-date"): it remembers not to play (D5, D37).
+2. If the repo has its own hook at `$(git rev-parse --git-common-dir)/hooks/pre-push` and it is
+   executable, runs it with the same arguments and the same input, and keeps its exit code
+   (D13, D37). The common dir is used so worktrees find the main repo's hooks.
+3. If the repo's hook passed (or there is none) and the input was not empty, starts
+   `developer-tags play --from-hook` detached, with its output discarded (D36, D37).
+4. Prints the stale-clips line if `<cache folder>/stale` exists (§4, D31).
+5. Exits with the repo hook's exit code, or 0 when there is none (D25).
+
+`setup` writes the script with the cache folder's path filled in, so the hook needs no Python to
+run steps 1-4.
+
+The tag plays when the push **starts**, not when it succeeds: a push the remote rejects still
+plays one (D5). A push the repo's own pre-push hook stops plays nothing (D36).
+
+**Limits** (D13): a global `core.hooksPath` replaces each repo's `.git/hooks` folder, which is why
+the hook chains to it. A repo that sets its own `core.hooksPath` (husky and similar) overrides
+the global one, so pushes from it are silent; the README says so. Per-repo install for those
+repos is later work (§11).
+
+If a global `core.hooksPath` is already set to a folder developer tags did not create, `setup`
+stops, changes nothing, and prints the line to add to the developer's own pre-push hook:
+`developer-tags play --from-hook &` (D22).
+
+## 4. Rendering
+
+**Engine** (D18): Qwen3-TTS 1.7B CustomVoice, `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` on Hugging
+Face, pinned to the repo commit current when M0 is built, loading safetensors files only (D25,
+D39). About 4.3 GB, downloaded once into the shared Hugging Face cache (D10). It renders on an
+NVIDIA GPU when one is present, otherwise on the CPU in float32 (D9, D39).
+
+**Defaults** (D38): voice `vivian`; style "Shouting with excitement, hype, like a rap producer
+tag."; language English. Any tag may set its own style.
+
+**Speed** (measured on this project's Windows PC, 16 CPU threads, no GPU, D18): about 70 s to load
+the model, then 4-8 s per tag; the ten default tags rendered in about 50 s.
+
+**Long renders** are kept as they are (D34): the engine occasionally runs on (one 2 s line came
+out as 16.7 s). No length cap or retry.
+
+**Clips** (D39): each clip is saved as `<cache folder>/clips/<hash>.wav`, where the hash covers the
+tag text, the name, the style, the voice and the model revision. A clip whose inputs changed no
+longer matches and is simply not played. `setup` and `render` render only the tags that have no
+matching clip, and delete clips that match no tag.
+
+**Stale clips** (D31): the tag list is stale when some tag has no matching clip (after an upgrade
+that changes the model revision, or an edit to the settings). Nothing re-renders on its own.
+`play` then picks among the matching clips, or, when none match, among every clip in the folder
+(the old ones), and writes the marker file `<cache folder>/stale`; `render` removes it. While the
+marker exists, the hook prints one line to the push's output: `developer-tags: clips are stale:
+run developer-tags render`. (The hook prints it, not `play`, because `play` runs detached with its
+output discarded, D37.)
+
+## 5. Playing
+
+`developer-tags play` picks a random clip among those matching the current tag list, never the
+one played last (D19); the last one is remembered in `<cache folder>/last`. It plays it with the
+platform's own player, started detached so the hook can exit (D37):
+
+- Windows: `powershell -NoProfile -c "(New-Object Media.SoundPlayer '<clip>').PlaySync()"` with
+  `CREATE_NO_WINDOW | DETACHED_PROCESS`.
+- macOS: `afplay <clip>`.
+- Linux: the first of `paplay`, `pw-play`, `aplay` found on `PATH`.
+
+`--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
+`--from-hook` writes errors to the log (§9) instead of the terminal and never exits non-zero.
+When muted (`off`), `play --from-hook` does nothing; a plain `play` still plays.
+
+## 6. Settings
+
+One TOML file in the OS's config folder (D20), e.g. `~/.config/developer-tags/config.toml` on Linux,
+`%APPDATA%\developer-tags\config.toml` on Windows. Clips, the last-played marker and the log live
+in the OS's cache folder. Exact paths come from the platform's standard folders.
+
+```toml
+version = 1
+name = "Kaan"
+voice = "vivian"
+style = "Shouting with excitement, hype, like a rap producer tag."
+muted = false
+
+[[tags]]
+text = "{name} on the stack!"
+
+[[tags]]
+text = "{name} made another one!"
+style = "Proud and smug, slow, deep, like a movie trailer narrator."
+```
+
+The settings file is a **public interface** (D30): `version` is required, and every later release
+reads every earlier version. The name is set only here (D4); `setup` asks for it, prefilled with
+`git config user.name`.
+
+**Default tag list** (D19), all original lines:
+
+1. `{name} on the stack!`
+2. `{name} made another one!`
+3. `Pushed by {name}!`
+4. `It's {name} in the repo!`
+5. `{name}, ship it!`
+6. `Another commit from {name}!`
+7. `{name} is cooking again!`
+8. `Fresh from {name}!`
+9. `{name} on the branch!`
+10. `Straight from {name}'s keyboard!`
+
+## 7. Commands
+
+The CLI is `developer-tags` (D15, D21):
+
+| Command | Does | Milestone |
+|---|---|---|
+| `setup` | asks the name (prefilled from git), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `play [--dry-run] [--from-hook]` | §5 | M0 |
+| `uninstall` | removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
+| `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
+| `off` / `on` | mute / unmute | M1 |
+
+## 8. Install, upgrade, uninstall
+
+- **Install:** `pipx install developer-tags` (or `uv tool install developer-tags`), then
+  `developer-tags setup`. The first setup downloads PyTorch with the package (about 1.2 GB on
+  Windows, CPU build) and the model (4.3 GB) (D10).
+- **Upgrade:** `pipx upgrade developer-tags`. A release that changes the model revision or render
+  settings makes clips stale (§4); the developer runs `developer-tags render` (D31). A release
+  that changes the settings format still reads the old one (D30).
+- **Uninstall:** `developer-tags uninstall`, then `pipx uninstall developer-tags`. The model stays
+  in the Hugging Face cache, which other tools may share (D23).
+
+## 9. Data and trust
+
+- **Data** (D24): the settings file (name, voice, styles, tags), the clips and a log. Nothing leaves
+  the machine except the one-time model download from Hugging Face. No telemetry from developer
+  tags; Hugging Face Hub telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1`) during downloads.
+  Nothing to back up or migrate beyond §6's versioning.
+- **Trust** (D25): the model is fetched at a pinned commit, safetensors only. The hook reads no
+  repository content, sends nothing anywhere and never changes git's result: its exit code is the
+  repo hook's, or 0. Errors from `play --from-hook` go to `<cache folder>/developer-tags.log`.
+- **Never shipped** (D12): cloned voices of real people, or real producers' tag lines.
+
+## 10. Code layout
+
+All owned by track A in M0 (D35).
+
+| Path | Owns |
+|---|---|
+| `src/developer_tags/cli.py` | the `developer-tags` commands (§7) |
+| `src/developer_tags/config.py` | settings: paths, reading and writing `config.toml`, versions (§6) |
+| `src/developer_tags/render.py` | the engine: model download, device, clip names, rendering (§4); the only module that imports torch |
+| `src/developer_tags/play.py` | picking and playing a clip (§5); imports nothing heavy |
+| `src/developer_tags/hook.py` | the `pre-push` script text, installing and removing it and `core.hooksPath` (§3) |
+| `tests/` | pytest; nothing here loads the model unless marked `model` |
+| `scripts/gate.py` | the gate (§12) |
+
+## 11. Roadmap
+
+**M0: a tag on push, on Windows** (D33)
+
+- [ ] `setup` on a throwaway git config renders every default tag.
+- [ ] A push in a test repo plays a clip, heard by the product owner, and the hook adds under
+      300 ms to the push.
+- [ ] The repo's own pre-push hook still runs, and its exit code still decides the push.
+- [ ] A push that sends nothing plays no clip.
+- [ ] `play --dry-run` names a valid clip, never the same one twice in a row.
+- [ ] `uninstall` leaves git's config and folders as they were before setup.
+
+**M1: every platform, everyday use**
+
+- [ ] All M0 boxes hold on Linux (WSL Ubuntu) and macOS (the macOS 15 VM).
+- [ ] `render`, `off` / `on`.
+- [ ] `setup` refuses when another global `core.hooksPath` exists (D22).
+- [ ] The stale-clips hint (D31).
+- [ ] Settings `version` handling, with a test reading a version-1 file (D30).
+- [ ] The listening checklist passes on each OS.
+- [ ] §13's open questions answered.
+
+**M2: published** (D27)
+
+- [ ] README (including the husky limit, §3), LICENSE (MIT, D16).
+- [ ] A public GitHub repo and a PyPI release of `developer-tags`, each with the product owner's
+      go-ahead at the time.
+
+**Later, unscheduled:** per-repo install for repos with their own hooks folder (D13); cloning the
+developer's own voice from a sample (D12); other engines.
+
+## 12. Verification
+
+How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.md) (D26).
+
+- **Automated, without ears**, before every push through `python scripts/gate.py`: ruff format
+  check, ruff lint, pytest without the model. Tests use a throwaway git config
+  (`GIT_CONFIG_GLOBAL`), throwaway repos and a fake player, so they never touch the developer's
+  real git setup (D32).
+- **With the model** (`pytest -m model`): rendering every default tag; run by hand before a
+  milestone closes.
+- **By ear:** a listening checklist on each OS before a milestone closes (hands-on-checks skill).
+- **Venues:** this Windows PC; WSL Ubuntu on it; the macOS 15 VMware VM, restored to a snapshot
+  before and after each use (D17).
+
+## 13. Open questions
+
+1. **Linux install size.** PyTorch from PyPI on Linux is the CUDA build (several GB more); a CPU-only
+   install may need PyTorch's CPU index. Who: track work in M1, then a decision if it changes how
+   people install.
+2. **macOS speed.** Qwen3-TTS on a Mac without a GPU is unmeasured (the VM has none). Who: an M1
+   spike on the VM.
+3. **Python versions.** Only Python 3.12 has been tested with qwen-tts 0.1.1 and PyTorch 2.15. Who: M1
+   decides the declared range.

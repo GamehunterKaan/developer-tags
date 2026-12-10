@@ -1,0 +1,51 @@
+# Test plan
+
+Every test developer tags needs, when it runs, and where. SPEC.md says *how* things are verified;
+this file says *which tests at which step*. Add a row whenever a feature lands, in the same commit.
+
+## Where tests run
+
+| Venue | What it is | Use it for | It can't do |
+|---|---|---|---|
+| **LOCAL** | the product owner's Windows PC (16 threads, no GPU), Git for Windows 2.55, Python 3.12 | everything one machine can prove: the hook against throwaway repos and a throwaway git config, play with a fake player, settings, clip names, model renders | Linux or macOS players and shells; hearing |
+| **LAB** | WSL Ubuntu on the same PC; the macOS 15 VMware VM (`C:\macos-vm\vm\macOS 15\macOS 15.vmx`), restored to a snapshot before and after | Linux and macOS: the hook under their `sh`, their players, install with pipx, render speed without a GPU | a real Mac; GPU rendering |
+| **HW** | the product owner's ears, at the keyboard of a venue above | that a clip actually plays and sounds right | automation; keep it to a checklist (hands-on-checks skill) |
+
+There is no CLOUD venue (D29). Rules of thumb: anything about which hook runs, exit codes, timing or
+files runs **LOCAL** with a fake player; anything about a platform's shell or player runs **LAB**
+on that platform; anything about sound runs **HW**. Everything else runs **LOCAL** first; the others
+only confirm.
+
+## When tests run
+
+| Cadence | Who starts it | What runs | Venue | Time / cost |
+|---|---|---|---|---|
+| **Before every push** | the repo's pre-push hook (track A adds it in M0) | `python scripts/gate.py`: ruff format check, ruff lint, pytest without the model | LOCAL | under a minute |
+| **When the hook, play or install changes** | the session that changed it | the hook and play tests on the other platforms | LAB (from M1) | minutes |
+| **Before a milestone closes** | the main session, with the product owner for HW | `pytest -m model`; the listening checklist on each OS the milestone covers | LOCAL, LAB, HW | ~2 min model load and render per venue, plus listening |
+
+There is no daily or weekly run: nothing runs by itself without CI (D26). Record each run other
+than the push gate in [test-results.md](test-results.md).
+
+## Tests per milestone
+
+Venue in bold is where the test *must* pass; others are optional confirmations.
+
+### M0: a tag on push, on Windows
+
+| Test | Proves | Venue |
+|---|---|---|
+| `test_hook_silent_on_empty_push`: pre-push input empty → no play started | SPEC §3, D5, D37 | **LOCAL** |
+| `test_hook_chains_repo_hook`: the repo's own pre-push runs with the same arguments and input; its non-zero exit code is the hook's exit code | SPEC §3, D13, D37 | **LOCAL** |
+| `test_hook_plays_only_after_repo_hook_passes`: repo hook exits 1 → no play; exits 0 or absent → play | SPEC §3, D36 | **LOCAL** |
+| `test_hook_uses_common_dir_in_worktree`: a push from a worktree chains to the main repo's hook | SPEC §3, D37 | **LOCAL** |
+| `test_hook_overhead`: a push with the hook installed takes under 300 ms longer than without (median of 10) | SPEC §2, D8 | **LOCAL** |
+| `test_hook_survives_play_failure`: `developer-tags` missing or crashing → push succeeds, error in the log | SPEC §9, D8, D25 | **LOCAL** |
+| `test_play_dry_run_no_repeat`: 50 dry runs over the default tag list never pick the same clip twice in a row | SPEC §5, D19, D21 | **LOCAL** |
+| `test_play_silent_without_clips`: no clips → `play --from-hook` exits 0, plays nothing | SPEC §2, D8 | **LOCAL** |
+| `test_clip_name_inputs`: changing tag text, name, style, voice or model revision changes the clip name; nothing else does | SPEC §4, D39 | **LOCAL** |
+| `test_settings_defaults`: a fresh setup writes `version = 1`, the name, `vivian`, the default style and the ten default tags | SPEC §6, D19, D30, D38 | **LOCAL** |
+| `test_setup_uninstall_roundtrip`: with a throwaway `GIT_CONFIG_GLOBAL`, setup then uninstall leaves git config and folders byte-identical; the model cache is untouched | SPEC §7, D23, D32 | **LOCAL** |
+| `test_setup_rerun`: a second setup changes the name, renders only missing clips, leaves one hook | SPEC §7, D39 | **LOCAL** |
+| `test_render_default_tags` (`-m model`): setup renders all ten default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
+| Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

@@ -21,7 +21,7 @@ jobs:
         run: |
           uv venv --python 3.12
           uv pip install -e ".[dev]"
-          uv run --no-sync python scripts/gate.py
+          .venv/bin/python scripts/gate.py
 
   build:
     needs: gate

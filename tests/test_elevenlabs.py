@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 import urllib.request
 
@@ -21,6 +22,10 @@ class FakeAPI:
     def __call__(self, req: urllib.request.Request, timeout=None):
         body = json.loads(req.data) if req.data else None
         self.requests.append((req.full_url, body, req.get_header("Xi-api-key")))
+        if req.full_url.endswith("/v1/models"):
+            models = [{"model_id": "eleven_v4", "can_do_text_to_speech": True},
+                      {"model_id": "eleven_v3", "can_do_text_to_speech": True}]  # fmt: skip
+            return io.BytesIO(json.dumps(models).encode())
         if "/v2/voices" in req.full_url:
             if "next_page_token" in req.full_url:
                 page = {"voices": [{"voice_id": "v2", "name": "Sam"}], "has_more": False}
@@ -74,7 +79,36 @@ def test_render_with_elevenlabs(env, api):
     assert key == "test-key"
 
 
-def test_no_key_stops_before_anything_changes(env, monkeypatch):
+def _nothing_changed(env) -> bool:
+    hooks_path = subprocess.run(
+        ["git", "config", "--global", "--get", "core.hooksPath"], capture_output=True, text=True
+    ).stdout.strip()
+    return not config.config_path().exists() and not hooks_path
+
+
+def test_setup_without_key_changes_nothing(env, monkeypatch, capsys):
+    monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
+    args = ["setup", "--name", "Kaan", "--engine", "elevenlabs", "--elevenlabs-voice", "v1"]
+    assert cli.main(args) == 1
+    assert "ELEVENLABS_API_KEY" in capsys.readouterr().err
+    assert _nothing_changed(env)
+
+
+def test_setup_qwen_without_the_extra_changes_nothing(env, monkeypatch, capsys):
+    monkeypatch.setattr(render, "qwen_installed", lambda: False)
+    assert cli.main(["setup", "--name", "Kaan", "--engine", "qwen"]) == 1
+    assert "developer-tags[qwen]" in capsys.readouterr().err
+    assert _nothing_changed(env)
+
+
+def test_setup_refuses_a_model_the_account_lacks(env, api, capsys):
+    config.save(config.Settings(name="Kaan", elevenlabs_model="eleven_v9"))
+    args = ["setup", "--name", "Kaan", "--engine", "elevenlabs", "--elevenlabs-voice", "v1"]
+    assert cli.main(args) == 1
+    assert "eleven_v4, eleven_v3" in capsys.readouterr().err
+
+
+def test_render_without_key_fails_clearly(env, monkeypatch):
     monkeypatch.delenv("ELEVENLABS_API_KEY", raising=False)
     s = config.Settings(name="Kaan", engine="elevenlabs", elevenlabs_voice="v1")
     with pytest.raises(elevenlabs.ElevenLabsError, match="ELEVENLABS_API_KEY"):
@@ -96,7 +130,7 @@ def test_setup_with_elevenlabs_flags(env, api):
 def test_setup_elevenlabs_without_voice_saves_nothing(env, api, capsys):
     assert cli.main(["setup", "--name", "Kaan", "--engine", "elevenlabs"]) == 1
     assert "--elevenlabs-voice" in capsys.readouterr().err
-    assert not config.config_path().exists()
+    assert _nothing_changed(env)
 
 
 def test_qwen_without_the_extra_names_the_install_line(env, monkeypatch):

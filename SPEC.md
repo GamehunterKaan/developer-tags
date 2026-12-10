@@ -258,9 +258,14 @@ All owned by track A in M0 (D35).
 |---|---|
 | `src/developer_tags/cli.py` | the `developer-tags` commands (§7) |
 | `src/developer_tags/config.py` | settings: paths, reading and writing `config.toml`, versions (§6) |
-| `src/developer_tags/clips.py` | clip names, the model id and its pinned revision (§4); shared by render and play |
-| `src/developer_tags/render.py` | the engine: model download, device, rendering (§4); the only module that imports torch |
+| `src/developer_tags/clips.py` | clip names per engine, the Qwen model id and its pinned revision, ElevenLabs audio tags (§4); shared by render and play |
+| `src/developer_tags/render.py` | rendering with the chosen engine; the Qwen engine (model download, device); the only module that imports torch, and only for Qwen (§4) |
+| `src/developer_tags/elevenlabs.py` | the ElevenLabs engine: its HTTP API, voices, model check (§4, D69-D72) |
 | `src/developer_tags/play.py` | picking and playing a clip (§5); imports nothing heavy |
+| `src/developer_tags/detached.py` | the detached player process when `music_only` or `duck` is on (§5) |
+| `src/developer_tags/media.py` | whether a media player is playing (§5, D64) |
+| `src/developer_tags/duck.py` | lowering and restoring other audio, per OS (§5, D61) |
+| `.github/workflows/publish.yml` | a published GitHub release goes to PyPI (§8, D68) |
 | `src/developer_tags/hook.py` | the `pre-push` script text, installing and removing it and `core.hooksPath` (§3) |
 | `tests/` | pytest; nothing here loads the model unless marked `model`; `fake_player.py` stands in for the audio player |
 | `scripts/gate.py` | the gate (§12) |

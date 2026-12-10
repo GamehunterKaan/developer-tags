@@ -70,15 +70,26 @@ def cmd_setup(args: argparse.Namespace) -> int:
     except SettingsError:
         settings = None
     name = args.name or _ask_name(settings.name if settings else _git_user_name())
+    stored = settings is not None
     if settings is None:
         settings = Settings(name=name)
     settings.name = name
-    # D69, D72: the engine, and for ElevenLabs the voice, before anything is saved.
+    # D69, D72: the engine, and for ElevenLabs the voice, checked before anything is saved.
     if args.engine:
         settings.engine = args.engine
     elif sys.stdin.isatty():
-        settings.engine = _ask_engine(settings.engine)
+        # A first setup defaults to an engine that can work here.
+        default = (
+            settings.engine if stored else ("qwen" if render.qwen_installed() else "elevenlabs")
+        )
+        settings.engine = _ask_engine(default)
+    if settings.engine == "qwen" and not render.qwen_installed():
+        raise RenderError(f"the local voice needs the qwen extra (D71): {render.QWEN_EXTRA}")
     if settings.engine == "elevenlabs":
+        from . import elevenlabs
+
+        key = elevenlabs.api_key()
+        elevenlabs.check_model(key, settings.elevenlabs_model)
         if args.elevenlabs_voice:
             settings.elevenlabs_voice = args.elevenlabs_voice
         elif sys.stdin.isatty():

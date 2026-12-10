@@ -11,6 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 
 from .clips import Clip
@@ -39,6 +40,7 @@ def _request(path: str, key: str, body: dict | None = None) -> bytes:
     data = json.dumps(body).encode() if body is not None else None
     req = urllib.request.Request(API + path, data=data, method="POST" if body else "GET")
     req.add_header("xi-api-key", key)
+    req.add_header("User-Agent", f"developer-tags/{version('developer-tags')}")
     if body is not None:
         req.add_header("Content-Type", "application/json")
     try:
@@ -63,6 +65,20 @@ def voices(key: str) -> list[tuple[str, str]]:
         token = page.get("next_page_token")
         if not page.get("has_more") or not token:
             return found
+
+
+def check_model(key: str, model: str) -> None:
+    """Stop early when the account can't use the model for speech (D72)."""
+    usable = [
+        m["model_id"]
+        for m in json.loads(_request("/v1/models", key))
+        if m.get("can_do_text_to_speech", True)
+    ]
+    if model not in usable:
+        raise ElevenLabsError(
+            f"ElevenLabs model {model!r} isn't available to your account; set elevenlabs_model in "
+            f"config.toml to one of: {', '.join(usable)}"
+        )
 
 
 def writer(settings: Settings) -> Callable[[Clip, Path], None]:

@@ -19,6 +19,16 @@ class RenderError(Exception):
     """The engine can't render: missing packages, no key, or a refused request."""
 
 
+def qwen_installed() -> bool:
+    """Whether the qwen extra is installed, without importing it (that loads PyTorch)."""
+    from importlib.util import find_spec
+
+    try:
+        return find_spec("qwen_tts") is not None
+    except ValueError:
+        return False
+
+
 def missing(settings: Settings) -> list[clips.Clip]:
     folder = clips_dir()
     return [c for c in clips.expected(settings) if not (folder / c.file).exists()]

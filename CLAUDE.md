@@ -2,10 +2,13 @@
 
 An open-source tool for developers: every `git push` that sends something plays a short, hyped
 spoken "producer tag" with your name ("Kaan on the stack!"), rendered once by a local
-text-to-speech model (Qwen3-TTS) and played from a cached clip. Windows, macOS and Linux.
+text-to-speech model (Qwen3-TTS, the `qwen` extra) or by ElevenLabs, and played from a cached clip.
+Windows, macOS and Linux.
 
 **Status:** M0, M1 and M2 done, 2026-12-10: 0.1.0 is on PyPI and the GitHub repo is public.
-Since then: lowering other audio (D61-D63) and playing only while music plays (D64-D66), both in 0.1.0. Update this paragraph when the status changes.
+Since then: lowering other audio (D61-D63) and playing only while music plays (D64-D66), both in
+0.1.0; for 0.2.0 (not yet released): ElevenLabs (D69-D72), Qwen as an extra (D71), and publishing
+by GitHub release (D68). Update this paragraph when the status changes.
 
 ## Read first
 

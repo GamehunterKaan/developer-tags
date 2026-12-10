@@ -1,6 +1,6 @@
 # developer tags: specification
 
-**Status:** M0 and M1 done; M2 (published) left (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
+**Status:** M0, M1 and M2 done: 0.1.0 is on PyPI (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
 
 ## 1. Concept
 
@@ -273,7 +273,8 @@ All owned by track A in M0 (D35).
 - [x] README (including the husky limit, §3), LICENSE (MIT, D16; copyright Kaan, D59).
 - [x] A public GitHub repo, with the product owner's go-ahead (2026-12-10):
       https://github.com/GamehunterKaan/developer-tags
-- [ ] A PyPI release of `developer-tags`, with the product owner's go-ahead at the time.
+- [x] A PyPI release of `developer-tags`, with the product owner's go-ahead (0.1.0, 2026-12-10):
+      https://pypi.org/project/developer-tags/
 
 **Later, unscheduled:** per-repo install for repos with their own hooks folder (D13); cloning the
 developer's own voice from a sample (D12); other engines.

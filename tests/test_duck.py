@@ -32,7 +32,15 @@ class Fake:
 def test_lowers_while_playing_and_restores(env, monkeypatch):
     b = Fake()
     seen = {}
-    monkeypatch.setattr(duck.subprocess, "run", lambda cmd: seen.update(b.volumes))
+
+    class Player:
+        def __init__(self, cmd):
+            self.pid = 1
+
+        def wait(self):
+            seen.update(b.volumes)
+
+    monkeypatch.setattr(duck.subprocess, "Popen", Player)
     duck.run(0.3, ["player", "clip.wav"], b)
     assert seen == {"browser": 0.3, "spotify": 0.15}, "lowered while the player runs"
     assert b.volumes == {"browser": 1.0, "spotify": 0.5}, "restored after"
@@ -77,7 +85,11 @@ def test_duck_off_restores_a_leftover(env, settings):
 def test_linux_backend_lowers_and_restores_streams(monkeypatch):
     sets = []
     volume = {"front-left": {"value": 65536}, "front-right": {"value": 32768}}
-    listing = [{"index": 7, "volume": volume}]
+    paplay = {"application.process.binary": "paplay"}
+    listing = [
+        {"index": 7, "volume": volume, "properties": {"application.process.binary": "mpv"}},
+        {"index": 8, "volume": volume, "properties": paplay},  # a tag still playing: left alone
+    ]
 
     class R:
         def __init__(self, stdout=""):
@@ -139,3 +151,34 @@ def test_settings_without_duck_keys_default_off(env, settings):
     config.config_path().write_text("\n".join(lines), encoding="utf-8")
     s = config.load()
     assert s.duck is False and s.duck_level == config.DEFAULT_DUCK_LEVEL
+
+
+class FakeSession:
+    def __init__(self, pid, name, volume):
+        self.ProcessId, self.volume = pid, volume
+        self.Process = type("P", (), {"name": lambda self: name})()
+        self.SimpleAudioVolume = self
+
+    def GetMasterVolume(self):
+        return self.volume
+
+    def SetMasterVolume(self, v, _):
+        self.volume = v
+
+
+def test_windows_never_lowers_the_player_and_raises_it(monkeypatch):
+    """Windows remembers per-app volume: a player left at 3% made every later tag inaudible."""
+    pycaw = pytest.importorskip("pycaw.pycaw")
+    spotify = FakeSession(10, "Spotify.exe", 1.0)
+    old_player = FakeSession(11, "powershell.exe", 1.0)
+    sessions = [spotify, old_player]
+    monkeypatch.setattr(pycaw.AudioUtilities, "GetAllSessions", lambda: sessions)
+    saved = duck.Windows().lower(0.3)
+    assert (spotify.volume, old_player.volume) == (0.3, 1.0)
+    duck.Windows().restore(saved)
+    assert spotify.volume == 1.0
+
+    quiet = FakeSession(12, "powershell.exe", 0.03)  # what an earlier version left behind
+    sessions.append(quiet)
+    duck.Windows().raise_player(12)
+    assert quiet.volume == 1.0

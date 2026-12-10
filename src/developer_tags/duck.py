@@ -25,10 +25,18 @@ HOLDER_TIMEOUT = 60.0
 LOCK_TIMEOUT = 10.0
 # A call that hangs (macOS waiting on its Automation prompt) must not hold the tag back for long.
 CALL_TIMEOUT = 5.0
+# How long the Windows player may take to open its audio session.
+PLAYER_SESSION_TIMEOUT = 3.0
 
 
 class Windows:
-    """Every other app's audio session (WASAPI, through pycaw), keyed by process id."""
+    """Every other app's audio session (WASAPI, through pycaw), keyed by process id.
+
+    Never the tag's own player: Windows remembers each app's volume, so a player lowered by an
+    overlapping tag that exits before the restore would keep playing every later tag quietly.
+    """
+
+    PLAYER = "powershell.exe"  # play.py's Windows player
 
     def _sessions(self) -> dict[str, object]:
         from pycaw.pycaw import AudioUtilities
@@ -36,8 +44,21 @@ class Windows:
         return {
             str(s.ProcessId): s.SimpleAudioVolume
             for s in AudioUtilities.GetAllSessions()
-            if s.Process is not None
+            if s.Process is not None and s.Process.name().lower() != self.PLAYER
         }
+
+    def raise_player(self, pid: int) -> None:
+        """Put the player's own volume back to full; repairs one an earlier version left low."""
+        from pycaw.pycaw import AudioUtilities
+
+        end = time.monotonic() + PLAYER_SESSION_TIMEOUT
+        while time.monotonic() < end:
+            for s in AudioUtilities.GetAllSessions():
+                if s.ProcessId == pid:
+                    if s.SimpleAudioVolume.GetMasterVolume() < 1.0:
+                        s.SimpleAudioVolume.SetMasterVolume(1.0, None)
+                    return
+            time.sleep(0.05)
 
     def lower(self, level: float) -> dict:
         saved = {}
@@ -53,7 +74,12 @@ class Windows:
 
 
 class Linux:
-    """Every other PulseAudio or PipeWire stream (`pactl`); nothing without a sound server."""
+    """Every other PulseAudio or PipeWire stream (`pactl`); nothing without a sound server.
+
+    Never the tag's own player, which PulseAudio would otherwise remember lowered (see Windows).
+    """
+
+    PLAYERS = ("paplay", "pw-play", "aplay")  # play.py's Linux players
 
     def _streams(self) -> dict[str, list[int]]:
         if not shutil.which("pactl"):
@@ -69,6 +95,7 @@ class Linux:
         return {
             str(s["index"]): [ch["value"] for ch in s["volume"].values()]
             for s in json.loads(r.stdout or "[]")
+            if s.get("properties", {}).get("application.process.binary") not in self.PLAYERS
         }
 
     def _set(self, key: str, values: list[int]) -> None:
@@ -230,13 +257,20 @@ def restore_leftover(b=None) -> None:
 
 def run(level: float, player: list[str], b=None) -> None:
     """Lower, play, restore. Failing to lower or restore never stops the tag."""
+    b = b or backend()
     token = None
     try:
         token = begin(level, b)
     except Exception as e:  # noqa: BLE001
         log(f"duck: lowering failed: {type(e).__name__}: {e}")
     try:
-        subprocess.run(player)
+        proc = subprocess.Popen(player)
+        if isinstance(b, Windows):
+            try:
+                b.raise_player(proc.pid)
+            except Exception as e:  # noqa: BLE001
+                log(f"duck: raising the player failed: {type(e).__name__}: {e}")
+        proc.wait()
     finally:
         if token is not None:
             try:

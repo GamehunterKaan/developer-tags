@@ -147,9 +147,12 @@ tell or fails, the tag stays silent and the failure is logged (D65). A plain `pl
 **Lowering other audio** (`duck = true`, D61-D63): other audio goes to `duck_level` of its
 volume while the player runs, then back.
 
-- Windows: every other app's audio session (WASAPI, through pycaw), lowered before the player
-  starts so the tag's own session is untouched.
-- Linux: every PulseAudio or PipeWire stream (`pactl`); nothing without a sound server.
+- Windows: every other app's audio session (WASAPI, through pycaw), except the tag's own player
+  (`powershell.exe`), even one from an earlier tag still playing. Windows remembers each app's
+  volume, so a lowered player would play every later tag quietly. Once the player opens its
+  session, its volume is set to full, which also repairs one an earlier version left low.
+- Linux: every PulseAudio or PipeWire stream (`pactl`) except the tag players' own (`paplay`,
+  `pw-play`, `aplay`, which PulseAudio also remembers); nothing without a sound server.
 - macOS: the Music and Spotify apps' own volume (AppleScript), only when already running; other
   apps aren't lowered. The first use asks for Automation permission.
 

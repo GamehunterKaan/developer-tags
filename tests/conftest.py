@@ -38,6 +38,10 @@ def env(tmp_path, monkeypatch):
     }
     for k, v in values.items():
         monkeypatch.setenv(k, v)
+    # Setup refuses qwen without the extra (D71); tests fake rendering, so the extra isn't needed.
+    from developer_tags import render
+
+    monkeypatch.setattr(render, "qwen_installed", lambda: True)
 
     class Env:
         root = tmp_path

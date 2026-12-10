@@ -61,9 +61,10 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_lowers_while_playing_and_restores`, `test_restores_when_the_player_fails`: other audio is lowered while the player runs and restored after, even when the player fails | SPEC §5, D61, D62 | **LOCAL** |
 | `test_overlapping_tags_keep_the_first_volumes`, `test_leftover_from_a_killed_player_is_restored`, `test_duck_off_restores_a_leftover` | SPEC §5, D62 | **LOCAL** |
 | `test_push_with_duck_on_lowers_and_restores`: a real push with `duck = true` runs the detached helper, which lowers, plays and restores (recording seam) | SPEC §5, D61 | **LOCAL** |
+| `test_windows_never_lowers_the_player_and_raises_it`, `test_linux_backend_lowers_and_restores_streams` (skips the players' own streams) | SPEC §5 | **LOCAL** |
 | `test_setup_duck_flag_and_no_question_without_a_terminal`, `test_duck_on_off`, `test_settings_without_duck_keys_default_off` | SPEC §6, §7, D63 | **LOCAL** |
 | `test_linux_backend_lowers_and_restores_streams`: `pactl` calls with a fake `pactl` | SPEC §5, D61 | **LOCAL** |
-| Lowering for real, when `duck.py` changes: a silent "other" stream at 100% → 30% during a silent tag → 100% after (Windows: a second PowerShell player, read with pycaw; Linux: PulseAudio null sink, the other stream under its own app name) | SPEC §5, D61 | **LOCAL**, **LAB** (Linux) |
+| Lowering for real, when `duck.py` changes: a silent "other" stream at 100% → 30% during a silent tag → 100% after (Windows: Spotify or another app that isn't PowerShell, sampled with pycaw during the tag; the tag's `powershell.exe` session must reach 100% even if it starts lower; Linux: PulseAudio null sink, the other stream under its own app name) | SPEC §5, D61 | **LOCAL**, **LAB** (Linux) |
 | `test_push_plays_while_music_plays`, `test_push_is_silent_without_music`, `test_music_only_with_lowering`, `test_plain_play_ignores_music_only` | SPEC §5, D64, D66 | **LOCAL** |
 | `test_failed_check_counts_as_silent_and_is_logged`, `test_linux_asks_every_mpris_player`, `test_music_only_on_off_and_setup_flag` | SPEC §5, §7, D64-D66 | **LOCAL** |
 | The music check for real, when `media.py` changes: a silent media player playing → true, paused → false, none → false (Windows: a WinRT `MediaPlayer`; Linux: mpv with mpv-mpris on a D-Bus session) | SPEC §5, D64 | **LOCAL**, **LAB** (Linux) |

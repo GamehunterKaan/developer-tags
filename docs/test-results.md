@@ -6,6 +6,8 @@ afterwards; a fix gets the row of the run that checks it.
 
 | Date | Commit | Run | Venue | Result | Notes |
 |---|---|---|---|---|---|
+| 2026-12-10 | working tree after 64e490d | **Lowering on Windows for real**, the product owner's PC, Spotify playing, every session sampled every 0.4 s during `play --from-hook` | LOCAL | before the fix: Spotify 1.00 → 0.30 → 1.00, but the tag's `powershell.exe` at 0.03 (inaudible, as reported). After: Spotify the same, `powershell.exe` 0.03 → 1.00 within 0.4 s | Windows had remembered 3% for PowerShell (lessons). |
+| 2026-12-10 | working tree after 64e490d | **The gate without the qwen extra** (`sys.modules["qwen_tts"] = None`) | LOCAL | before the fixture fix: 5 failed (as on GitHub's v0.2.0 run 48545286517); after: 56 passed, 1 skipped | |
 | 2026-12-10 | working tree after 551b0b4 | **The light install on Linux** (`devtags-linux`, fresh venv, `pip install -e ".[dev]"`, no PyTorch) | LAB | pass: no torch installed, venv 127 MB (1.9 GB with Qwen); gate 52 of 52, 1 skipped | What the release workflow's gate job runs. |
 | 2026-12-10 | working tree after 551b0b4 | **ElevenLabs engine and engine choice** (fake API in place of `urlopen`) | LOCAL | gate 52 of 52, 1 skipped | |
 | 2026-12-10 | v0.1.0 | **Install from PyPI** (`developer-tags==0.1.0` from pypi.org into a fresh Python 3.12 venv, package cache refreshed) | LOCAL | pass: installed from the index, `developer-tags --help` lists every command | Uploaded by the product owner with their own token. |

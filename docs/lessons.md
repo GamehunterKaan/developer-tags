@@ -67,6 +67,14 @@ session the same afternoon.
   stream made the next `paplay` stream, the tag's own, start at 30% too. Real music apps have
   their own names, so only a test whose "other media" is also `paplay` sees it: give it its own
   name (`paplay -n other`) (2026-12-10).
+- **Windows remembers each app's volume, too.** Lowering every session caught the tag player
+  (`powershell.exe`) of a tag still playing; it exited before the restore, so Windows kept the
+  lowered volume, and after three rounds every tag played at 3% (0.3³): silent. Never lower the
+  player itself. The real check had used a second PowerShell player as the "other app", which hid
+  it (2026-12-10).
+- **The release gate runs without the qwen extra; this PC's venv has it.** A setup check for the
+  extra passed every local run and failed five tests on GitHub. Reproduce with
+  `sys.modules["qwen_tts"] = None` in a pytest plugin (`-p`) (2026-12-10).
 - **AppleScript to an app over SSH hangs on a Mac**: the first Apple Event from a new parent needs
   Automation permission, and an SSH session can't show the prompt. `osascript` printed nothing and
   never returned; lowering on macOS can only be checked at the Mac's own screen (2026-12-10).

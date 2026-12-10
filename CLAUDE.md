@@ -4,9 +4,9 @@ An open-source tool for developers: every `git push` that sends something plays 
 spoken "producer tag" with your name ("Kaan on the stack!"), rendered once by a local
 text-to-speech model (Qwen3-TTS) and played from a cached clip. Windows, macOS and Linux.
 
-**Status:** M0 (a tag on push, on Windows) built, 2026-12-10; its listening check waits for the product
-owner. M1's code items are built early; its Linux and macOS venues are blocked (SPEC §13). Update this
-paragraph when the status changes.
+**Status:** M0 and M1 done, 2026-12-10 (tested on Windows, Linux and an Intel Mac VM; heard on
+Windows). M2 (published) left: the LICENSE holder, a public repo and a PyPI release, each with the
+product owner's go-ahead. Update this paragraph when the status changes.
 
 ## Read first
 
@@ -61,9 +61,9 @@ render, clip, hook, mute. The product is "developer tags"; the package and comma
 - **Main session:** the session the user names as main.
 - **Shared notes folder:** `D:\Projects\developer-tags-notes\` (outside git).
 - **Gate:** `python scripts/gate.py` must pass before a push that changes more than docs.
-- **Push:** none until a remote exists; then `git pull --rebase && git push`.
+- **Push:** `git pull --rebase && git push` to the private repo GamehunterKaan/developer-tags.
 - **Build parallelism on a shared machine:** one model render at a time (each loads about 4.3 GB).
-- **Issues:** none until the GitHub repo exists (D27); until then a track's checklist is its file
+- **Issues:** none (D57); remaining work lives in SPEC §11 and §13, a track's checklist in its file
   in the shared notes folder, e.g. `m0-track-a.md`.
 - **Standing approvals:** downloading the pinned Qwen3-TTS model from Hugging Face into the shared
   cache. (Suspended 2026-12-10: starting the macOS VM after a snapshot restore. A restore would wipe

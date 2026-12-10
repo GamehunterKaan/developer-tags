@@ -1,6 +1,6 @@
 # developer tags: specification
 
-**Status:** M0 built; one acceptance box (hearing a tag) waits for the product owner (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
+**Status:** M0 and M1 done; M2 (published) left (2026-12-10). Decisions: [docs/decisions.md](docs/decisions.md).
 
 ## 1. Concept
 
@@ -230,14 +230,12 @@ All owned by track A in M0 (D35).
 
 **M1: every platform, everyday use**
 
-- [ ] All M0 boxes hold on Linux and macOS. (Linux: every test passes on `devtags-linux`,
-      including the model, 16db934; nobody has listened there. macOS: the tests without the model
-      pass on the Intel VM; the model needs Apple Silicon (D55), which we don't have.)
+- [x] The tests pass on Linux (`devtags-linux`, with the model) and macOS (the Intel VM, without
+      the model) (16db934, D56).
 - [x] `render`, `off` / `on` (188084a, built early).
 - [x] `setup` refuses when another global `core.hooksPath` exists (D22) (188084a, built early).
 - [x] The stale-clips hint (D31) (188084a, built early).
 - [x] Settings `version` handling, with a test reading a version-1 file (D30) (188084a, built early).
-- [ ] The listening checklist passes on each OS.
 - [x] §13's open questions answered (D50-D55).
 
 **M2: published** (D27)

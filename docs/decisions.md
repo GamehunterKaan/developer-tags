@@ -305,3 +305,21 @@ product owner, 2026-12-10).** Measured on the macOS VM: PyTorch for Intel Macs s
 below the 2.9 developer tags needs. *Decision:* the README says Intel Macs aren't supported; the
 Intel VM keeps testing the hook and the player without the model. *The price:* no Intel Mac users,
 and the model on macOS stays unmeasured until someone runs it on Apple Silicon.
+
+**D56. Linux and macOS are covered by tests, not by listening (the product owner, 2026-12-10).**
+M1 asked for the listening checklist on each OS and the model on Apple Silicon; the answer: "if
+linux tests pass thats all needed". *Decision:* M1 needs the tests on `devtags-linux` (all, with
+the model) and on the macOS VM (without the model); nobody listens on Linux or macOS, and the
+model on Apple Silicon is not run before release. *The price:* a Linux desktop's or a Mac's sound
+path is checked only up to the player process outliving the push.
+
+**D57. No GitHub issues (the product owner, 2026-12-10).** The answer: "we dont need em its almost
+complete anyways". *Decision:* remaining work stays in SPEC §11 and §13. *The price:* none worth
+naming at this size.
+
+**D58. A name the voice says wrong is fixed by spelling it as it sounds (the product owner's pick,
+2026-12-10).** The model said "Kaan" wrong. Nine samples (spellings and voices) were rendered; the
+product owner picked vivian saying "Kaahn". *Decision:* the `name` setting is only ever spoken, so
+it holds the spelling that sounds right (`setup --name Kaahn`); the README says so. A separate
+spoken-name setting (the main session's first idea) was dropped: nothing shows the name.
+*The price:* users find a working spelling by trial; `play --dry-run` prints the respelled name.

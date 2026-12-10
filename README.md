@@ -30,6 +30,9 @@ pipx install developer-tags --pip-args="--extra-index-url https://download.pytor
 `setup` asks your name (it suggests your git `user.name`), installs a global git pre-push hook
 and renders the tags. On a laptop CPU that takes a couple of minutes the first time.
 
+If the voice says your name wrong, spell it the way it sounds: `developer-tags setup --name Kaahn`
+re-renders the tags (the name is only ever spoken).
+
 ## Use
 
 Push as usual. Other commands:

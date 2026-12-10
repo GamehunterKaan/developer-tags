@@ -54,6 +54,12 @@ session the same afternoon.
 - **WSL can't start on this PC:** "virtualization is not enabled ... enable Virtual Machine
   Platform" (`Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE`). Linux tests
   need the product owner to enable it (a system setting, then a reboot).
+- **The Claude desktop app has a private copy of `%LOCALAPPDATA%`** (it's a packaged Windows app;
+  the copy lives under `%LOCALAPPDATA%\Packages\Claude_...`). `developer-tags setup` run from a
+  Claude session wrote the settings, clips and hook there, but `core.hooksPath` into the real
+  `~/.gitconfig`. Outside the app that path didn't exist, so git ran no pre-push hook in any repo,
+  silently, and `developer-tags play` found no settings (2026-12-10). Run setup, play and uninstall
+  against the real machine from the user's own terminal, never from a Claude session's shell.
 - **`paplay` can be installed with no sound server running** (a headless Ubuntu with
   `pulseaudio-utils`): it fails with "Connection refused" at once. Picking the first player on
   `PATH` played nothing; the player now tries each one found until one plays (2026-12-10).

@@ -384,3 +384,39 @@ limited to `src`, `tests`, README, LICENSE and pyproject (the working folder hol
 and audio), tagged `v0.1.0` on GitHub. The upload uses the product owner's own PyPI token, typed
 by them at twine's prompt. *The price:* a version number on PyPI can never be reused, even after
 deleting it.
+
+**D68. Publishing a GitHub release publishes to PyPI (the product owner, 2026-12-10).** The ask:
+"when i create a release in github it automatically publishes"; read as publishing to PyPI.
+*Decision:* `.github/workflows/publish.yml` runs on a published release: it checks that the tag is
+`v<version from pyproject.toml>`, runs the gate on Ubuntu, builds with uv and uploads with PyPI's
+trusted publishing (OIDC, GitHub environment `pypi`), so no token is stored anywhere. The product
+owner adds the trusted publisher once on pypi.org. *The price:* the gate runs on Linux only there;
+the Windows player test runs only locally.
+
+**D69. ElevenLabs is a second engine; setup asks which (the product owner, 2026-12-10).**
+*Decision:* `engine = "qwen"` (default) or `"elevenlabs"` in config.toml; setup asks in a
+terminal, `--engine` skips the question. ElevenLabs renders through its HTTP API with the
+standard library (no SDK) and asks for WAV directly. Clips are named per engine, so switching
+re-renders and Qwen clip names don't change. The README says ElevenLabs sends the tag lines, with
+the name, to ElevenLabs and uses the account's credits. *The price:* "nothing leaves your machine"
+holds only for the Qwen engine.
+
+**D70. The ElevenLabs API key comes only from `ELEVENLABS_API_KEY` (the main session's
+recommendation, taken by the product owner, 2026-12-10).** *Decision:* read at render time and
+at setup (to list voices), never written anywhere. Pushes play cached clips and never need it.
+*The price:* the developer sets the variable before `setup` or `render`.
+
+**D71. Qwen becomes an install extra (the product owner, 2026-12-10).** *Decision:*
+`pipx install developer-tags` installs the light core (ElevenLabs, playing, the hook);
+`pipx install "developer-tags[qwen]"` adds PyTorch, qwen-tts and soundfile for the local voice.
+Choosing qwen without the extra stops with the install line. *The price:* the documented install
+for the local voice changes from 0.1.0; a 0.1.0 install upgraded in place keeps its packages.
+
+**D72. ElevenLabs uses an emotion-tag model, the voice picked at setup (the main session's
+recommendation, taken by the product owner, 2026-12-10).** The product owner chose "Model v3";
+ElevenLabs' prompting guide now calls v4 "a net upgrade over Eleven v3" with the same audio tags.
+*Decision:* `elevenlabs_model = "eleven_v4"` by default (config.toml can set `eleven_v3`); each
+tag's style goes in front of its line as a bracketed audio tag (the default style becomes
+`[excited] [shouting]`); setup lists the account's voices and stores the chosen `elevenlabs_voice`
+ID. *The price:* v4 instead of the v3 the product owner picked, on ElevenLabs' advice; a style
+written for Qwen may read oddly as a tag.

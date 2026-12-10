@@ -6,6 +6,8 @@ afterwards; a fix gets the row of the run that checks it.
 
 | Date | Commit | Run | Venue | Result | Notes |
 |---|---|---|---|---|---|
+| 2026-12-10 | working tree after 551b0b4 | **The light install on Linux** (`devtags-linux`, fresh venv, `pip install -e ".[dev]"`, no PyTorch) | LAB | pass: no torch installed, venv 127 MB (1.9 GB with Qwen); gate 52 of 52, 1 skipped | What the release workflow's gate job runs. |
+| 2026-12-10 | working tree after 551b0b4 | **ElevenLabs engine and engine choice** (fake API in place of `urlopen`) | LOCAL | gate 52 of 52, 1 skipped | Not yet run against the real API: needs the product owner's key. |
 | 2026-12-10 | v0.1.0 | **Install from PyPI** (`developer-tags==0.1.0` from pypi.org into a fresh Python 3.12 venv, package cache refreshed) | LOCAL | pass: installed from the index, `developer-tags --help` lists every command | Uploaded by the product owner with their own token. |
 | 2026-12-10 | v0.1.0 | **Release build** (`uv build`; `twine check`; the wheel into a fresh Python 3.12 venv) | LOCAL | pass: both files pass `twine check`; the sdist holds only src, tests, README, LICENSE, pyproject; a clean install runs `developer-tags --help`, imports every module, pulls pycaw and pywinrt on Windows, torch 2.15.0 | |
 | 2026-12-10 | working tree after 090fc90 | **Music check: Linux** (`devtags-linux`; mpv with mpv-mpris, `--ao=null`, a silent 30 s WAV, inside `dbus-run-session`) | LAB | pass: no player → false; mpv playing → true; paused over MPRIS → false. 42 of 42 tests pass, 1 skipped | Outside `dbus-run-session` the SSH login had its own session bus (dbus-user-session), so that run was a real "nothing playing", not a failed check; the failure path is unit-tested. |

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from . import config, hook
 from .config import Settings, SettingsError
+from .render import RenderError
 
 
 def _git_user_name() -> str:
@@ -30,6 +31,32 @@ def _ask_yes_no(question: str, default: bool) -> bool:
     return answer.startswith("y") if answer else default
 
 
+def _ask_engine(default: str) -> str:
+    print("Voice engine: qwen (local, free; needs the qwen extra)")
+    print("              elevenlabs (ElevenLabs' cloud; sends the tag lines with your name, uses")
+    print("              your credits, needs ELEVENLABS_API_KEY)")
+    while True:
+        answer = input(f"Engine [{default}]: ").strip().lower() or default
+        if answer in config.ENGINES:
+            return answer
+
+
+def _pick_elevenlabs_voice(current: str) -> str:
+    from . import elevenlabs
+
+    found = elevenlabs.voices(elevenlabs.api_key())
+    if not found:
+        raise RenderError("your ElevenLabs account has no voices: add one at elevenlabs.io")
+    ids = [v for v, _ in found]
+    default = ids.index(current) + 1 if current in ids else 1
+    for i, (voice_id, name) in enumerate(found, 1):
+        print(f"  {i:>2}. {name} ({voice_id})")
+    while True:
+        answer = input(f"ElevenLabs voice [{default}]: ").strip() or str(default)
+        if answer.isdigit() and 1 <= int(answer) <= len(found):
+            return ids[int(answer) - 1]
+
+
 def cmd_setup(args: argparse.Namespace) -> int:
     from . import render
 
@@ -46,6 +73,18 @@ def cmd_setup(args: argparse.Namespace) -> int:
     if settings is None:
         settings = Settings(name=name)
     settings.name = name
+    # D69, D72: the engine, and for ElevenLabs the voice, before anything is saved.
+    if args.engine:
+        settings.engine = args.engine
+    elif sys.stdin.isatty():
+        settings.engine = _ask_engine(settings.engine)
+    if settings.engine == "elevenlabs":
+        if args.elevenlabs_voice:
+            settings.elevenlabs_voice = args.elevenlabs_voice
+        elif sys.stdin.isatty():
+            settings.elevenlabs_voice = _pick_elevenlabs_voice(settings.elevenlabs_voice)
+        if not settings.elevenlabs_voice:
+            raise RenderError("pick an ElevenLabs voice: setup --elevenlabs-voice VOICE_ID")
     # D63, D66: asked in a terminal; a re-run keeps the stored answer as the default.
     if args.duck is not None:
         settings.duck = args.duck
@@ -171,6 +210,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("setup", help="ask your name, install the hook, render the tags")
     s.add_argument("--name", help="your name, as the tags should say it (skips the question)")
+    s.add_argument("--engine", choices=config.ENGINES, help="the voice engine (skips the question)")
+    s.add_argument("--elevenlabs-voice", metavar="VOICE_ID", help="the ElevenLabs voice to use")
     s.add_argument(
         "--duck",
         action=argparse.BooleanOptionalAction,
@@ -207,7 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except SettingsError as e:
+    except (SettingsError, RenderError) as e:
         print(e, file=sys.stderr)
         return 1
 

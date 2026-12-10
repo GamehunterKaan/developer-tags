@@ -15,6 +15,8 @@ APP = "developer-tags"
 VERSION = 1
 
 DEFAULT_VOICE = "vivian"
+ENGINES = ("qwen", "elevenlabs")  # D69
+DEFAULT_ELEVENLABS_MODEL = "eleven_v4"  # D72
 DEFAULT_DUCK_LEVEL = 0.3  # other audio while a tag plays (D62)
 DEFAULT_STYLE = "Shouting with excitement, hype, like a rap producer tag."
 DEFAULT_TAGS = [
@@ -79,7 +81,10 @@ class Tag:
 @dataclass
 class Settings:
     name: str
-    voice: str = DEFAULT_VOICE
+    engine: str = "qwen"
+    voice: str = DEFAULT_VOICE  # the Qwen speaker
+    elevenlabs_voice: str = ""  # an ElevenLabs voice ID, picked at setup (D72)
+    elevenlabs_model: str = DEFAULT_ELEVENLABS_MODEL
     style: str = DEFAULT_STYLE
     muted: bool = False
     duck: bool = False  # lower other audio while a tag plays (D61-D63)
@@ -103,11 +108,17 @@ def load(path: Path | None = None) -> Settings:
     version = data.get("version")
     if version != VERSION:
         raise SettingsError(f"{path} has version {version!r}; this release reads version {VERSION}")
+    engine = data.get("engine", "qwen")
+    if engine not in ENGINES:
+        raise SettingsError(f"{path}: engine {engine!r} is not one of {', '.join(ENGINES)}")
     try:
         tags = [Tag(t["text"], t.get("style")) for t in data.get("tags", [])]
         return Settings(
             name=data["name"],
+            engine=engine,
             voice=data.get("voice", DEFAULT_VOICE),
+            elevenlabs_voice=data.get("elevenlabs_voice", ""),
+            elevenlabs_model=data.get("elevenlabs_model", DEFAULT_ELEVENLABS_MODEL),
             style=data.get("style", DEFAULT_STYLE),
             muted=bool(data.get("muted", False)),
             duck=bool(data.get("duck", False)),
@@ -130,7 +141,10 @@ def save(settings: Settings, path: Path | None = None) -> None:
     data = {
         "version": settings.version,
         "name": settings.name,
+        "engine": settings.engine,
         "voice": settings.voice,
+        "elevenlabs_voice": settings.elevenlabs_voice,
+        "elevenlabs_model": settings.elevenlabs_model,
         "style": settings.style,
         "muted": settings.muted,
         "duck": settings.duck,

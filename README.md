@@ -3,30 +3,45 @@
 Every `git push` that sends something plays a short, hyped spoken tag with your name, the way
 rap producers open a track: *"Kaan on the stack!"*, *"Kaan made another one!"*.
 
-The voice is rendered once, on your machine, by a local text-to-speech model
-([Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B), and saved as short clips. A push only
-plays a clip, so it stays fast. Nothing leaves your machine except the one-time model download.
+The voice is rendered once and saved as short clips, so a push only plays a clip and stays fast.
+Two engines render it:
+
+- **Qwen3-TTS** ([1.7B](https://github.com/QwenLM/Qwen3-TTS)), locally and free. Nothing leaves
+  your machine except the one-time model download.
+- **ElevenLabs**, in its cloud, with your own API key. The tag lines, with your name, go to
+  ElevenLabs once per render, and rendering uses your account's credits.
 
 ## Install
 
-You need Python 3.12 or newer, git, and about 6 GB of disk (PyTorch plus the 4.3 GB model).
-Windows, Linux, and macOS on Apple Silicon; Intel Macs aren't supported (PyTorch has no recent
-build for them).
+You need Python 3.12 or newer and git, on Windows, Linux or macOS.
+
+**With the local voice (Qwen3-TTS):** about 6 GB of disk (PyTorch plus the 4.3 GB model); on a Mac,
+Apple Silicon only (PyTorch has no recent build for Intel Macs).
 
 ```sh
-pipx install developer-tags        # or: uv tool install developer-tags
+pipx install "developer-tags[qwen]"        # or: uv tool install "developer-tags[qwen]"
 developer-tags setup
 ```
 
-**Linux without an NVIDIA GPU:** PyTorch from PyPI on Linux comes with CUDA libraries (about 3 GB
-of downloads). Use the CPU build instead (about 210 MB):
+On Linux without an NVIDIA GPU, PyTorch from PyPI brings about 3 GB of CUDA libraries; use the CPU
+build instead (about 210 MB):
 
 ```sh
-pipx install developer-tags --pip-args="--extra-index-url https://download.pytorch.org/whl/cpu"
+pipx install "developer-tags[qwen]" --pip-args="--extra-index-url https://download.pytorch.org/whl/cpu"
 ```
 
-`setup` asks your name (it suggests your git `user.name`), installs a global git pre-push hook
-and renders the tags. On a laptop CPU that takes a couple of minutes the first time.
+**With ElevenLabs:** a small install, and your [API key](https://elevenlabs.io/app/settings/api-keys)
+in the `ELEVENLABS_API_KEY` environment variable when you run `setup` or `render` (developer tags
+never stores it; pushes don't need it).
+
+```sh
+pipx install developer-tags
+developer-tags setup        # choose elevenlabs, then one of your account's voices
+```
+
+`setup` asks your name (it suggests your git `user.name`) and the engine, installs a global git
+pre-push hook and renders the tags. With the local voice on a laptop CPU that takes a couple of
+minutes the first time.
 
 Setup also asks two things, both off unless you say yes:
 

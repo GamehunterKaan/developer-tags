@@ -1,6 +1,5 @@
-"""The engine: rendering tags into clips with Qwen3-TTS (SPEC §4).
-
-The only module that imports torch."""
+"""Rendering tags into clips with the chosen engine (SPEC §4): Qwen3-TTS locally, or ElevenLabs
+(elevenlabs.py, D69). The only module that imports torch, and only for the Qwen engine."""
 
 from __future__ import annotations
 
@@ -12,6 +11,12 @@ from pathlib import Path
 
 from . import clips
 from .config import Settings, cache_dir, clips_dir
+
+QWEN_EXTRA = 'pipx install --force "developer-tags[qwen]"'
+
+
+class RenderError(Exception):
+    """The engine can't render: missing packages, no key, or a refused request."""
 
 
 def missing(settings: Settings) -> list[clips.Clip]:
@@ -53,23 +58,42 @@ def _load_model():
     return Qwen3TTSModel.from_pretrained(local, **kwargs)
 
 
+def _qwen_writer(progress: Callable[[str], None]) -> Callable[[clips.Clip, Path], None]:
+    try:
+        import qwen_tts  # noqa: F401
+        import soundfile
+        import torch  # noqa: F401
+    except ImportError as e:
+        raise RenderError(f"the local voice needs the qwen extra (D71): {QWEN_EXTRA}") from e
+    progress(f"loading the voice model ({clips.MODEL_ID}); the first time downloads ~4.3 GB")
+    model = _load_model()
+
+    def write(clip: clips.Clip, path: Path) -> None:
+        wavs, sr = model.generate_custom_voice(
+            text=clip.text, language="English", speaker=clip.voice, instruct=clip.style
+        )
+        soundfile.write(path, wavs[0], sr, format="WAV")
+
+    return write
+
+
 def render(settings: Settings, progress: Callable[[str], None] = print) -> int:
     """Render missing clips, delete unmatched ones, clear the stale marker; returns the count."""
     todo = missing(settings)
     if todo:
-        import soundfile
+        if settings.engine == "elevenlabs":
+            from . import elevenlabs
 
-        progress(f"loading the voice model ({clips.MODEL_ID}); the first time downloads ~4.3 GB")
-        model = _load_model()
+            write = elevenlabs.writer(settings)
+            progress(f"rendering with ElevenLabs ({settings.elevenlabs_model})")
+        else:
+            write = _qwen_writer(progress)
         folder = clips_dir()
         folder.mkdir(parents=True, exist_ok=True)
         for i, clip in enumerate(todo, 1):
             progress(f"[{i}/{len(todo)}] {clip.text}")
-            wavs, sr = model.generate_custom_voice(
-                text=clip.text, language="English", speaker=clip.voice, instruct=clip.style
-            )
             tmp = folder / (clip.file + ".tmp")
-            soundfile.write(tmp, wavs[0], sr, format="WAV")
+            write(clip, tmp)
             tmp.replace(folder / clip.file)
     remove_unmatched(settings)
     marker = cache_dir() / "stale"

@@ -1,6 +1,6 @@
 [project]
 name = "developer-tags"
-version = "0.1.0"
+version = "0.2.0"
 description = "Plays a hyped spoken producer tag with your name on every git push."
 readme = "README.md"
 license = "MIT"
@@ -24,9 +24,6 @@ requires-python = ">=3.12"
 dependencies = [
     "platformdirs>=4",
     "tomli-w>=1",
-    "qwen-tts==0.1.1",
-    "soundfile>=0.12",
-    "torch>=2.9",
     "pycaw>=20240316; sys_platform == 'win32'",
     "winrt-runtime>=3; sys_platform == 'win32'",
     "winrt-Windows.Foundation>=3; sys_platform == 'win32'",
@@ -39,7 +36,9 @@ Source = "https://github.com/GamehunterKaan/developer-tags"
 Issues = "https://github.com/GamehunterKaan/developer-tags/issues"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff>=0.8"]
+# The local voice (D71): `pipx install "developer-tags[qwen]"`.
+qwen = ["qwen-tts==0.1.1", "soundfile>=0.12", "torch>=2.9"]
+dev = ["pytest>=8", "ruff>=0.8", "soundfile>=0.12", "numpy"]
 
 [project.scripts]
 developer-tags = "developer_tags.cli:main"

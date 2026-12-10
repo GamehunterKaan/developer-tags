@@ -80,7 +80,18 @@ stops, changes nothing, and prints the line to add to the developer's own pre-pu
 
 ## 4. Rendering
 
-**Engine** (D18): Qwen3-TTS 1.7B CustomVoice, `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` on Hugging
+**Engines** (D69): `engine = "qwen"` (the default) or `"elevenlabs"`; setup asks.
+
+**ElevenLabs** (D69-D72): `POST /v1/text-to-speech/<elevenlabs_voice>?output_format=wav_24000`
+with `{"text": "<audio tag> <line>", "model_id": <elevenlabs_model>}`, through the standard
+library. The key comes only from `ELEVENLABS_API_KEY`, read at setup and render and never written
+(D70). Model `eleven_v4` by default. Each tag's style becomes a bracketed audio tag in front of
+the line: the default style becomes `[excited] [shouting]`, a style already in brackets is kept, any
+other is wrapped in brackets. Setup lists the account's voices (`GET /v2/voices`) and stores the
+chosen voice ID. Rendering sends the lines with the name to ElevenLabs and uses the account's
+credits.
+
+**Qwen3-TTS** (D18), installed with the `qwen` extra (D71): Qwen3-TTS 1.7B CustomVoice, `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` on Hugging
 Face, pinned to the repo commit current when M0 is built, loading safetensors files only (D25,
 D39). About 4.3 GB, downloaded once into the shared Hugging Face cache (D10). It renders on an
 NVIDIA GPU when one is present, otherwise on the CPU in float32 (D9, D39).
@@ -95,7 +106,8 @@ the model, then 4-8 s per tag; the ten default tags rendered in about 50 s.
 out as 16.7 s). No length cap or retry.
 
 **Clips** (D39): each clip is saved as `<cache folder>/clips/<hash>.wav`, where the hash covers the
-tag text, the name, the style, the voice and the model revision. A clip whose inputs changed no
+tag text, the name, the style, the voice and the model revision (for ElevenLabs: the voice ID, the
+audio tag and `elevenlabs:<model>`, so Qwen names are unchanged and switching engine re-renders). A clip whose inputs changed no
 longer matches and is simply not played. `setup` and `render` render only the tags that have no
 matching clip, and delete clips that match no tag.
 
@@ -162,7 +174,10 @@ marker and the log live in the OS's cache folder (`%LOCALAPPDATA%\developer-tags
 ```toml
 version = 1
 name = "Kaan"
-voice = "vivian"
+engine = "qwen"                   # or "elevenlabs" (§4)
+voice = "vivian"                  # the Qwen speaker
+elevenlabs_voice = ""             # an ElevenLabs voice ID, picked at setup
+elevenlabs_model = "eleven_v4"
 style = "Shouting with excitement, hype, like a rap producer tag."
 muted = false
 duck = false        # lower other audio while a tag plays (§5)
@@ -200,7 +215,7 @@ The CLI is `developer-tags` (D15, D21):
 
 | Command | Does | Milestone |
 |---|---|---|
-| `setup [--name NAME] [--duck \| --no-duck] [--music-only \| --no-music-only]` | asks the name (prefilled from git; `--name` skips the question, D42) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `setup [--name NAME] [--engine qwen\|elevenlabs] [--elevenlabs-voice ID] [--duck \| --no-duck] [--music-only \| --no-music-only]` | asks the name (prefilled from git; `--name` skips the question, D42), the engine and for ElevenLabs the voice (D69, D72) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
 | `uninstall` | restores anything left lowered (§5), removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
 | `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
@@ -210,9 +225,13 @@ The CLI is `developer-tags` (D15, D21):
 
 ## 8. Install, upgrade, uninstall
 
-- **Install:** `pipx install developer-tags` (or `uv tool install developer-tags`), then
-  `developer-tags setup`. The first setup downloads PyTorch with the package (about 1.2 GB on
-  Windows, CPU build) and the model (4.3 GB) (D10).
+- **Install** (D71): `pipx install developer-tags` for ElevenLabs (no PyTorch);
+  `pipx install "developer-tags[qwen]"` for the local voice, which downloads PyTorch with the package
+  (about 1.2 GB on Windows, CPU build) and the model at the first setup (4.3 GB) (D10). Then
+  `developer-tags setup`. Choosing qwen without the extra stops with that install line.
+- **Release** (D68): publishing a GitHub release whose tag is `v<version>` runs
+  `.github/workflows/publish.yml`: the gate on Ubuntu, `uv build`, and an upload to PyPI through
+  trusted publishing (environment `pypi`; no stored token).
 - **Upgrade:** `pipx upgrade developer-tags`. A release that changes the model revision or render
   settings makes clips stale (§4); the developer runs `developer-tags render` (D31). A release
   that changes the settings format still reads the old one (D30).
@@ -221,8 +240,9 @@ The CLI is `developer-tags` (D15, D21):
 
 ## 9. Data and trust
 
-- **Data** (D24): the settings file (name, voice, styles, tags), the clips and a log. Nothing leaves
-  the machine except the one-time model download from Hugging Face. No telemetry from developer
+- **Data** (D24): the settings file (name, voice, styles, tags), the clips and a log. With Qwen,
+  nothing leaves the machine except the one-time model download from Hugging Face. With
+  ElevenLabs (D69), each render sends the tag lines with the name to ElevenLabs. No telemetry from developer
   tags; Hugging Face Hub telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1`) during downloads.
   Nothing to back up or migrate beyond §6's versioning.
 - **Trust** (D25): the model is fetched at a pinned commit, safetensors only. The hook reads no

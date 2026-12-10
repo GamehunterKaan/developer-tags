@@ -1,0 +1,49 @@
+# Publishing a GitHub release publishes that version to PyPI (D68).
+# PyPI trusts this workflow through trusted publishing: no token is stored anywhere.
+name: Publish to PyPI
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: The release tag matches the package version
+        run: |
+          version=$(grep -m1 '^version = ' pyproject.toml | cut -d'"' -f2)
+          test "${GITHUB_REF_NAME}" = "v${version}" || {
+            echo "tag ${GITHUB_REF_NAME} but pyproject.toml says ${version}"; exit 1; }
+      - name: Gate (ruff and the tests without the model)
+        run: |
+          uv venv --python 3.12
+          uv pip install -e ".[dev]"
+          uv run --no-sync python scripts/gate.py
+
+  build:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

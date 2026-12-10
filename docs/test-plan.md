@@ -67,5 +67,10 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_push_plays_while_music_plays`, `test_push_is_silent_without_music`, `test_music_only_with_lowering`, `test_plain_play_ignores_music_only` | SPEC §5, D64, D66 | **LOCAL** |
 | `test_failed_check_counts_as_silent_and_is_logged`, `test_linux_asks_every_mpris_player`, `test_music_only_on_off_and_setup_flag` | SPEC §5, §7, D64-D66 | **LOCAL** |
 | The music check for real, when `media.py` changes: a silent media player playing → true, paused → false, none → false (Windows: a WinRT `MediaPlayer`; Linux: mpv with mpv-mpris on a D-Bus session) | SPEC §5, D64 | **LOCAL**, **LAB** (Linux) |
+| `test_render_with_elevenlabs`, `test_voices_reads_every_page`, `test_no_key_stops_before_anything_changes` (fake API) | SPEC §4, D69, D70, D72 | **LOCAL** |
+| `test_qwen_clip_names_are_unchanged`, `test_elevenlabs_clip_names_follow_engine_voice_and_model`, `test_audio_tag` | SPEC §4, D69, D72 | **LOCAL** |
+| `test_setup_with_elevenlabs_flags`, `test_setup_elevenlabs_without_voice_saves_nothing`, `test_qwen_without_the_extra_names_the_install_line`, `test_unknown_engine_is_refused` | SPEC §6-§8, D69, D71 | **LOCAL** |
+| The light install: `pip install -e ".[dev]"` without PyTorch, then the gate (what the release workflow runs) | SPEC §8, D68, D71 | **LAB** (Linux), and the workflow itself on each release |
+| ElevenLabs for real, when `elevenlabs.py` changes: setup with the product owner's key lists the account's voices, renders the ten tags, a push plays one | SPEC §4, D69-D72 | **HW** (the product owner's key and ears) |
 | Lowering on macOS: Music running → its volume drops during a tag and comes back | SPEC §5, D61 | **HW** (a Mac with a GUI; not possible over SSH, docs/lessons.md) |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

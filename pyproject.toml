@@ -1,6 +1,6 @@
 [project]
 name = "developer-tags"
-version = "0.2.0"
+version = "0.3.0"
 description = "Plays a hyped spoken producer tag with your name on every git push."
 readme = "README.md"
 license = "MIT"

@@ -7,8 +7,8 @@ Windows, macOS and Linux.
 
 **Status:** M0, M1 and M2 done, 2026-12-10: 0.1.0 is on PyPI and the GitHub repo is public.
 Since then: lowering other audio (D61-D63) and playing only while music plays (D64-D66), both in
-0.1.0; 0.2.0 is on PyPI (2026-12-10), published by GitHub release (D68): ElevenLabs (D69-D72) and
-Qwen as an extra (D71). Update this paragraph when the status changes.
+0.1.0; 0.2.0 (2026-12-10), published by GitHub release (D68): ElevenLabs (D69-D72) and Qwen as
+an extra (D71); 0.3.0 (2026-12-10): the tags' volume (D73) and normalized clips (D74). Update this paragraph when the status changes.
 
 ## Read first
 

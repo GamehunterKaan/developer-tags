@@ -66,7 +66,9 @@ render, clip, hook, mute. The product is "developer tags"; the package and comma
 - **Issues:** none until the GitHub repo exists (D27); until then a track's checklist is its file
   in the shared notes folder, e.g. `m0-track-a.md`.
 - **Standing approvals:** downloading the pinned Qwen3-TTS model from Hugging Face into the shared
-  cache; starting the macOS VM after restoring a snapshot, and restoring it again afterwards.
+  cache. (Suspended 2026-12-10: starting the macOS VM after a snapshot restore. A restore would wipe
+  40 GB of later changes on the VM; no session uses the VM until the product owner decides,
+  docs/lessons.md.)
 - **Never touch:** the user's real global git config (tests use `GIT_CONFIG_GLOBAL`); the Hugging
   Face cache's other models; the macOS VM's snapshots themselves; `.claude/`, `spike-audio/` and
   `skill-feedback.md` in this folder.

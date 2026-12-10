@@ -44,6 +44,10 @@ session the same afternoon.
 - **The hook adds about 225 ms per push on Windows** (median 208 ms → 433 ms over 10 pushes):
   Git for Windows' `sh` startup and its emulated fork are most of it. The budget is 300 ms (D8);
   look here first if a change pushes it over.
+- **PowerShell started with `DETACHED_PROCESS` exits at once and plays nothing** (exit 0 after
+  0.06 s on a 2 s clip; 2.25 s without the flag). Every test used a fake player, so this hid until
+  a silent clip was played for real. Use `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`;
+  `test_real_player_outlives_the_push` guards it. Rule: a fake in tests needs one real run.
 
 ### Test venues
 

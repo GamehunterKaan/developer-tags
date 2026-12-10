@@ -63,7 +63,9 @@ def start_detached(cmd: list[str]) -> None:
         "close_fds": True,
     }
     if sys.platform == "win32":
-        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.DETACHED_PROCESS
+        # Not DETACHED_PROCESS: PowerShell started without a console exits at once, playing
+        # nothing (docs/lessons.md). A hidden console of its own keeps it alive.
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
     else:
         kwargs["start_new_session"] = True
     subprocess.Popen(cmd, **kwargs)

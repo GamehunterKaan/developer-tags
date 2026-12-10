@@ -114,7 +114,8 @@ one played last (D19); the last one is remembered in `<cache folder>/last`. It p
 platform's own player, started detached so the hook can exit (D37):
 
 - Windows: `powershell -NoProfile -c "(New-Object Media.SoundPlayer '<clip>').PlaySync()"` with
-  `CREATE_NO_WINDOW | DETACHED_PROCESS`.
+  `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP` (not `DETACHED_PROCESS`: PowerShell then exits
+  without playing).
 - macOS: `afplay <clip>`.
 - Linux: the first of `paplay`, `pw-play`, `aplay` found on `PATH`.
 
@@ -259,7 +260,7 @@ How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.m
   milestone closes.
 - **By ear:** a listening checklist on each OS before a milestone closes (hands-on-checks skill).
 - **Venues:** this Windows PC; WSL Ubuntu on it; the macOS 15 VMware VM, restored to a snapshot
-  before and after each use (D17).
+  before and after each use (D17). WSL and the VM are blocked for now (§13).
 
 ## 13. Open questions
 

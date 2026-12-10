@@ -8,7 +8,7 @@ this file says *which tests at which step*. Add a row whenever a feature lands, 
 | Venue | What it is | Use it for | It can't do |
 |---|---|---|---|
 | **LOCAL** | the product owner's Windows PC (16 threads, no GPU), Git for Windows 2.55, Python 3.12 | everything one machine can prove: the hook against throwaway repos and a throwaway git config, play with a fake player, settings, clip names, model renders | Linux or macOS players and shells; hearing |
-| **LAB** | WSL Ubuntu on the same PC; the macOS 15 VMware VM (`C:\macos-vm\vm\macOS 15\macOS 15.vmx`), restored to a snapshot before and after | Linux and macOS: the hook under their `sh`, their players, install with pipx, render speed without a GPU | a real Mac; GPU rendering |
+| **LAB** | WSL Ubuntu on the same PC; the macOS 15 VMware VM (`C:\macos-vm\vm\macOS 15\macOS 15.vmx`). **Both blocked (2026-12-10):** WSL can't start; the VM's snapshot rule would wipe later changes (SPEC §13) | Linux and macOS: the hook under their `sh`, their players, install with pipx, render speed without a GPU | a real Mac; GPU rendering |
 | **HW** | the product owner's ears, at the keyboard of a venue above | that a clip actually plays and sounds right | automation; keep it to a checklist (hands-on-checks skill) |
 
 There is no CLOUD venue (D29). Rules of thumb: anything about which hook runs, exit codes, timing or
@@ -56,5 +56,6 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_settings_reads_version_1_file`, `test_settings_rejects_unknown_version` | SPEC §6, D30 | **LOCAL** |
 | `test_play_without_setup_fails_cleanly`: `play` explains; `play --from-hook` exits 0 | SPEC §5, D8 | **LOCAL** |
 | `test_render_default_tags` (`-m model`): setup renders all ten default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
+| `test_real_player_outlives_the_push` (Windows): a real push with the real player on 4 s silent clips; the player is still running 2 s in | SPEC §5, D8, D37 | **LOCAL** |
 | `test_end_to_end_push_plays_rendered_clip` (`-m model`): setup renders with the model, a real push starts the player on a rendered clip, uninstall cleans up | SPEC §2-§5, D6 | **LOCAL** |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

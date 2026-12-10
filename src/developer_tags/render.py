@@ -3,14 +3,19 @@
 
 from __future__ import annotations
 
+import array
 import contextlib
 import io
 import os
+import sys
+import wave
 from collections.abc import Callable
 from pathlib import Path
 
 from . import clips
-from .config import Settings, cache_dir, clips_dir
+from .config import Settings, cache_dir, clips_dir, log
+
+PEAK = 0.891  # every clip's loudest sample: -1 dB below the maximum (D74)
 
 QWEN_EXTRA = 'pipx install --force "developer-tags[qwen]"'
 
@@ -43,6 +48,45 @@ def remove_unmatched(settings: Settings) -> list[Path]:
     for p in gone:
         p.unlink()
     return gone
+
+
+def normalize(path: Path) -> bool:
+    """Scale a 16-bit PCM WAV so its peak sits at PEAK (D74); returns whether it changed.
+
+    Already normalized clips are left alone, so running it again is harmless.
+    """
+    with wave.open(str(path), "rb") as w:
+        params = w.getparams()
+        frames = w.readframes(params.nframes)
+    if params.sampwidth != 2:
+        return False
+    samples = array.array("h", frames)
+    if sys.byteorder == "big":
+        samples.byteswap()
+    peak = max(map(abs, samples), default=0)
+    gain = PEAK * 32767 / peak if peak else 1.0
+    if abs(gain - 1) < 0.01:
+        return False
+    samples = array.array("h", (max(-32768, min(32767, round(s * gain))) for s in samples))
+    if sys.byteorder == "big":
+        samples.byteswap()
+    tmp = path.with_name(path.name + ".tmp")
+    with wave.open(str(tmp), "wb") as w:
+        w.setparams(params)
+        w.writeframes(samples.tobytes())
+    tmp.replace(path)
+    return True
+
+
+def normalize_all() -> int:
+    """Normalize every clip in the folder, including ones rendered before D74."""
+    changed = 0
+    for path in sorted(clips_dir().glob("*.wav")) if clips_dir().is_dir() else []:
+        try:
+            changed += normalize(path)
+        except (wave.Error, EOFError, OSError) as e:
+            log(f"normalize: {path.name}: {type(e).__name__}: {e}")
+    return changed
 
 
 def _load_model():
@@ -106,6 +150,9 @@ def render(settings: Settings, progress: Callable[[str], None] = print) -> int:
             write(clip, tmp)
             tmp.replace(folder / clip.file)
     remove_unmatched(settings)
+    normalized = normalize_all()
+    if normalized:
+        progress(f"evened out the loudness of {normalized} clip(s)")
     marker = cache_dir() / "stale"
     if marker.exists():
         marker.unlink()

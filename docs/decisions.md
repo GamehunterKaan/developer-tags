@@ -429,3 +429,12 @@ play time was the main session's recommendation).** *Decision:* `volume` in conf
 player's own volume once it plays, every time (Windows remembers it). A change needs no render.
 *The price:* on Windows every tag goes through the detached Python helper; `aplay` (Linux without
 a sound server) ignores the volume.
+
+**D74. Clips are normalized to -1 dB peak (the product owner, 2026-12-10; the main session's
+recommendation).** The product owner wanted a tag louder than the system volume allows at
+`volume = 1`; the clips on their PC peaked 1.7 to 5.6 dB below the maximum and differed by 5 dB.
+*Decision:* `setup` and `render` scale every clip in place so its peak is -1 dBFS, with the
+standard library (no numpy in the light install), clips from before included; the name doesn't
+change, so nothing re-renders and ElevenLabs credits aren't spent again. Raising the system
+volume during a tag was rejected: a killed player could leave it raised. *The price:* still capped
+at the system volume; peak normalization evens the maximum, not perceived loudness.

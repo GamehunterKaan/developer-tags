@@ -111,6 +111,12 @@ audio tag and `elevenlabs:<model>`, so Qwen names are unchanged and switching en
 longer matches and is simply not played. `setup` and `render` render only the tags that have no
 matching clip, and delete clips that match no tag.
 
+**Loudness** (D74): `setup` and `render` scale every clip so its loudest sample sits at -1 dB below
+the maximum (16-bit PCM, standard library), clips rendered before included; a clip already there
+is left alone. The engines leave clips 2 to 6 dB below the maximum and uneven, so this makes
+`volume = 1` (§5) louder and the tags even. The file name doesn't change, so nothing re-renders;
+after upgrading, `render` once evens out the old clips.
+
 **Stale clips** (D31): the tag list is stale when some tag has no matching clip (after an upgrade
 that changes the model revision, or an edit to the settings). Nothing re-renders on its own.
 `play` then picks among the matching clips, or, when none match, among every clip in the folder

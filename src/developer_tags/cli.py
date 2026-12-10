@@ -31,6 +31,25 @@ def _ask_yes_no(question: str, default: bool) -> bool:
     return answer.startswith("y") if answer else default
 
 
+def _percent(text: str) -> float:
+    """A volume given in percent, 1 to 100, as a fraction (D73)."""
+    value = int(text.strip().rstrip("%"))
+    if not 1 <= value <= 100:
+        raise ValueError(text)
+    return value / 100
+
+
+def _ask_volume(default: float) -> float:
+    while True:
+        answer = input(f"Tag volume, 1-100% [{default:.0%}]: ").strip()
+        if not answer:
+            return default
+        try:
+            return _percent(answer)
+        except ValueError:
+            pass
+
+
 def _ask_engine(default: str) -> str:
     print("Voice engine: qwen (local, free; needs the qwen extra)")
     print("              elevenlabs (ElevenLabs' cloud; sends the tag lines with your name, uses")
@@ -107,6 +126,10 @@ def cmd_setup(args: argparse.Namespace) -> int:
         settings.music_only = _ask_yes_no(
             "Play tags only while music is playing?", settings.music_only
         )
+    if args.volume is not None:
+        settings.volume = args.volume
+    elif sys.stdin.isatty():
+        settings.volume = _ask_volume(settings.volume)
     config.save(settings)
     print(f"settings: {config.config_path()}")
     print(f"hook: {hook.install()}")
@@ -163,6 +186,15 @@ def cmd_duck(args: argparse.Namespace) -> int:
         if settings.duck
         else "other audio is left alone"
     )
+    return 0
+
+
+def cmd_volume(args: argparse.Namespace) -> int:
+    settings = config.load()
+    if args.percent is not None:
+        settings.volume = args.percent
+        config.save(settings)
+    print(f"tags play at {settings.volume:.0%}")
     return 0
 
 
@@ -233,6 +265,9 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         help="play tags only while music is playing (skips the question)",
     )
+    s.add_argument(
+        "--volume", type=_percent, metavar="PERCENT", help="the tags' volume (skips the question)"
+    )
     s.set_defaults(func=cmd_setup)
     s = sub.add_parser("render", help="render missing clips after editing the settings")
     s.set_defaults(func=cmd_render)
@@ -250,6 +285,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("music-only", help="play tags only while music is playing: on or off")
     s.add_argument("state", choices=["on", "off"])
     s.set_defaults(func=cmd_music_only)
+    s = sub.add_parser("volume", help="show or set the tags' volume, 1-100 (percent)")
+    s.add_argument("percent", type=_percent, nargs="?")
+    s.set_defaults(func=cmd_volume)
     s = sub.add_parser("uninstall", help="remove the hook, settings and clips; keep the model")
     s.set_defaults(func=cmd_uninstall)
     return p

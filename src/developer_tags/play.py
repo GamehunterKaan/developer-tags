@@ -39,7 +39,9 @@ def choose(settings: Settings, rng: random.Random | None = None) -> tuple[Path, 
     return folder / pick, stale
 
 
-def player_command(clip: Path) -> list[str]:
+def player_command(clip: Path, volume: float = 1.0) -> list[str]:
+    """The player for this OS at `volume` (D73). Windows' player has no volume option: the
+    detached helper sets its volume once it plays (`developer_tags.detached --volume`)."""
     override = os.environ.get("DEVELOPER_TAGS_PLAYER")  # test seam (D40)
     if override:
         return [*shlex.split(override), str(clip)]
@@ -48,13 +50,15 @@ def player_command(clip: Path) -> list[str]:
         script = f"(New-Object Media.SoundPlayer '{path}').PlaySync()"
         return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
     if sys.platform == "darwin":
-        return ["afplay", str(clip)]
+        return ["afplay", "-v", f"{volume:g}", str(clip)]
     # Installed is not enough: paplay fails without a running sound server (docs/lessons.md),
     # so try each player found until one plays.
     found = [p for p in ("paplay", "pw-play", "aplay") if shutil.which(p)]
     if not found:
         raise PlayError("no audio player found (tried paplay, pw-play, aplay)")
-    chain = " || ".join(f'{p} "$1" 2>/dev/null' for p in found)
+    # aplay has no volume option; it runs only without a sound server.
+    options = {"paplay": f"--volume={round(volume * 65536)} ", "pw-play": f"--volume={volume:g} "}
+    chain = " || ".join(f'{p} {options.get(p, "")}"$1" 2>/dev/null' for p in found)
     return ["sh", "-c", chain, "developer-tags-player", str(clip)]
 
 
@@ -91,13 +95,16 @@ def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
     by_file = {c.file: c.text for c in clips.expected(settings)}
     line = f"{by_file.get(clip.name, '(stale clip)')} -> {clip}"
     if not dry_run:
-        cmd = player_command(clip)
+        cmd = player_command(clip, settings.volume)
         # Both checks run in the detached process, so the push waits for neither (D61, D64).
         extra = []
         if from_hook and settings.music_only:  # a plain `play` always plays (D66)
             extra.append("--music-only")
         if settings.duck:
             extra += ["--duck", str(settings.duck_level)]
+        if sys.platform == "win32":
+            # Always set, even at 100%: Windows remembers the player's last volume (D73).
+            extra += ["--volume", str(settings.volume)]
         if extra:
             cmd = [sys.executable, "-m", "developer_tags.detached", *extra, *cmd]
         start_detached(cmd)

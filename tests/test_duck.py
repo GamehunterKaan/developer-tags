@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 
 import pytest
@@ -122,7 +123,9 @@ def test_push_with_duck_on_lowers_and_restores(env, settings, repo, monkeypatch)
     end = time.monotonic() + 10
     while time.monotonic() < end and "restore" not in (log.read_text() if log.exists() else ""):
         time.sleep(0.05)
-    assert log.read_text().splitlines() == ["lower 0.3", 'restore {"app": 1.0}']
+    # On Windows the helper also sets the player's own volume (D73).
+    player = ["player volume 1.0"] if sys.platform == "win32" else []
+    assert log.read_text().splitlines() == ["lower 0.3", *player, 'restore {"app": 1.0}']
 
 
 def test_duck_on_off(env, settings):
@@ -180,5 +183,5 @@ def test_windows_never_lowers_the_player_and_raises_it(monkeypatch):
 
     quiet = FakeSession(12, "powershell.exe", 0.03)  # what an earlier version left behind
     sessions.append(quiet)
-    duck.Windows().raise_player(12)
+    duck.Windows().set_player_volume(12, 1.0)
     assert quiet.volume == 1.0

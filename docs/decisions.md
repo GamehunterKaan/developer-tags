@@ -420,3 +420,12 @@ tag's style goes in front of its line as a bracketed audio tag (the default styl
 `[excited] [shouting]`); setup lists the account's voices and stores the chosen `elevenlabs_voice`
 ID. *The price:* v4 instead of the v3 the product owner picked, on ElevenLabs' advice; a style
 written for Qwen may read oddly as a tag.
+
+**D73. A volume for the tags, asked at setup, applied at play time (the product owner, 2026-12-10;
+play time was the main session's recommendation).** *Decision:* `volume` in config.toml, 0.01 to
+1, default 1; setup asks it in percent (`--volume` skips the question) and `developer-tags volume
+[PERCENT]` shows or sets it. The player plays at that volume: `afplay -v` on macOS, `paplay
+--volume` / `pw-play --volume` on Linux, and on Windows the detached helper sets the PowerShell
+player's own volume once it plays, every time (Windows remembers it). A change needs no render.
+*The price:* on Windows every tag goes through the detached Python helper; `aplay` (Linux without
+a sound server) ignores the volume.

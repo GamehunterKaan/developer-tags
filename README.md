@@ -43,7 +43,8 @@ developer-tags setup        # choose elevenlabs, then one of your account's voic
 pre-push hook and renders the tags. With the local voice on a laptop CPU that takes a couple of
 minutes the first time.
 
-Setup also asks two things, both off unless you say yes:
+Setup also asks the tags' volume (100% unless you say otherwise; `developer-tags volume 70` changes
+it) and two things that are off unless you say yes:
 
 - Lower other audio (music, videos) while a tag plays? `developer-tags duck on` / `off` change it.
 - Play tags only while music is playing (Spotify, a YouTube tab, any player in your OS's media
@@ -64,6 +65,7 @@ Push as usual. Other commands:
 |---|---|
 | `developer-tags play` | play a random tag now (`--dry-run` prints which one) |
 | `developer-tags off` / `on` | mute / unmute pushes |
+| `developer-tags volume 70` | play tags at 70% (no number: show it) |
 | `developer-tags duck on` / `off` | lower other audio while a tag plays, or not |
 | `developer-tags music-only on` / `off` | play tags only while music is playing, or always |
 | `developer-tags render` | render new clips after you edit your tags |
@@ -73,22 +75,30 @@ Push as usual. Other commands:
 ## Your tags
 
 Edit `config.toml` (Windows: `%LOCALAPPDATA%\developer-tags\`, macOS: `~/Library/Application
-Support/developer-tags/`, Linux: `~/.config/developer-tags/`), then run `developer-tags render`.
+Support/developer-tags/`, Linux: `~/.config/developer-tags/`), then run `developer-tags render`. Setup
+writes it like this (the comments are added here):
 
 ```toml
 version = 1
 name = "Kaan"
-voice = "vivian"
+engine = "qwen"                   # or "elevenlabs"
+voice = "vivian"                  # the local voice's speaker
+elevenlabs_voice = ""             # set by setup when you choose elevenlabs
+elevenlabs_model = "eleven_v4"
 style = "Shouting with excitement, hype, like a rap producer tag."
-muted = false
-
-[[tags]]
-text = "{name} on the stack!"
-
-[[tags]]
-text = "{name} made another one!"
-style = "Proud and smug, slow, deep, like a movie trailer narrator."
+muted = false                     # developer-tags off / on
+duck = false                      # lower other audio while a tag plays
+duck_level = 0.3                  # to 30% of its volume
+volume = 1.0                      # the tags' own volume (developer-tags volume 70)
+music_only = false                # play only while music is playing
+tags = [
+    { text = "{name} on the stack!" },
+    { text = "{name} made another one!", style = "Proud and smug, slow, deep, like a movie trailer narrator." },
+    # ... the rest of the ten default tags
+]
 ```
+
+Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render.
 
 `style` tells the model how to say a line, in plain words. Voices: `vivian`, `serena`, `ono_anna`,
 `sohee`, `ryan`, `aiden`, `eric`, `dylan`, `uncle_fu`.

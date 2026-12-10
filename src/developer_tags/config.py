@@ -89,6 +89,7 @@ class Settings:
     muted: bool = False
     duck: bool = False  # lower other audio while a tag plays (D61-D63)
     duck_level: float = DEFAULT_DUCK_LEVEL
+    volume: float = 1.0  # the tag's own volume, 0.01 to 1 (D73)
     music_only: bool = False  # pushes play only while a media player is playing (D64-D66)
     tags: list[Tag] = field(default_factory=lambda: [Tag(t) for t in DEFAULT_TAGS])
     version: int = VERSION
@@ -108,6 +109,9 @@ def load(path: Path | None = None) -> Settings:
     version = data.get("version")
     if version != VERSION:
         raise SettingsError(f"{path} has version {version!r}; this release reads version {VERSION}")
+    volume = data.get("volume", 1.0)
+    if not isinstance(volume, (int, float)) or not 0.01 <= volume <= 1:
+        raise SettingsError(f"{path}: volume {volume!r} must be between 0.01 and 1")
     engine = data.get("engine", "qwen")
     if engine not in ENGINES:
         raise SettingsError(f"{path}: engine {engine!r} is not one of {', '.join(ENGINES)}")
@@ -123,6 +127,7 @@ def load(path: Path | None = None) -> Settings:
             muted=bool(data.get("muted", False)),
             duck=bool(data.get("duck", False)),
             duck_level=float(data.get("duck_level", DEFAULT_DUCK_LEVEL)),
+            volume=float(volume),
             music_only=bool(data.get("music_only", False)),
             tags=tags,
         )
@@ -149,6 +154,7 @@ def save(settings: Settings, path: Path | None = None) -> None:
         "muted": settings.muted,
         "duck": settings.duck,
         "duck_level": settings.duck_level,
+        "volume": settings.volume,
         "music_only": settings.music_only,
         "tags": tags,
     }

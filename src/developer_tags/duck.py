@@ -47,16 +47,17 @@ class Windows:
             if s.Process is not None and s.Process.name().lower() != self.PLAYER
         }
 
-    def raise_player(self, pid: int) -> None:
-        """Put the player's own volume back to full; repairs one an earlier version left low."""
+    def set_player_volume(self, pid: int, volume: float) -> None:
+        """Set the player's own volume once it opens its session (D73); this also repairs one an
+        earlier version left low."""
         from pycaw.pycaw import AudioUtilities
 
         end = time.monotonic() + PLAYER_SESSION_TIMEOUT
         while time.monotonic() < end:
             for s in AudioUtilities.GetAllSessions():
                 if s.ProcessId == pid:
-                    if s.SimpleAudioVolume.GetMasterVolume() < 1.0:
-                        s.SimpleAudioVolume.SetMasterVolume(1.0, None)
+                    if abs(s.SimpleAudioVolume.GetMasterVolume() - volume) > 0.005:
+                        s.SimpleAudioVolume.SetMasterVolume(volume, None)
                     return
             time.sleep(0.05)
 
@@ -164,6 +165,9 @@ class Recorder:
     def restore(self, saved: dict) -> None:
         self._write(f"restore {json.dumps(saved)}")
 
+    def set_player_volume(self, pid: int, volume: float) -> None:
+        self._write(f"player volume {volume}")
+
 
 def backend():
     if os.environ.get("DEVELOPER_TAGS_DUCK_LOG"):
@@ -255,7 +259,20 @@ def restore_leftover(b=None) -> None:
             _write(None)
 
 
-def run(level: float, player: list[str], b=None) -> None:
+def play_player(player: list[str], volume: float | None = None, b=None) -> None:
+    """Run the player; with `volume`, set its own volume once it plays (Windows, D73)."""
+    proc = subprocess.Popen(player)
+    if volume is not None:
+        b = b or backend()
+        if hasattr(b, "set_player_volume"):
+            try:
+                b.set_player_volume(proc.pid, volume)
+            except Exception as e:  # noqa: BLE001
+                log(f"setting the player's volume failed: {type(e).__name__}: {e}")
+    proc.wait()
+
+
+def run(level: float, player: list[str], b=None, volume: float | None = None) -> None:
     """Lower, play, restore. Failing to lower or restore never stops the tag."""
     b = b or backend()
     token = None
@@ -264,13 +281,7 @@ def run(level: float, player: list[str], b=None) -> None:
     except Exception as e:  # noqa: BLE001
         log(f"duck: lowering failed: {type(e).__name__}: {e}")
     try:
-        proc = subprocess.Popen(player)
-        if isinstance(b, Windows):
-            try:
-                b.raise_player(proc.pid)
-            except Exception as e:  # noqa: BLE001
-                log(f"duck: raising the player failed: {type(e).__name__}: {e}")
-        proc.wait()
+        play_player(player, volume, b)
     finally:
         if token is not None:
             try:

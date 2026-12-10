@@ -128,15 +128,21 @@ platform's own player, started detached so the hook can exit (D37):
 - Windows: `powershell -NoProfile -c "(New-Object Media.SoundPlayer '<clip>').PlaySync()"` with
   `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP` (not `DETACHED_PROCESS`: PowerShell then exits
   without playing).
-- macOS: `afplay <clip>`.
-- Linux: each of `paplay`, `pw-play`, `aplay` found on `PATH`, in that order, until one plays
-  (`paplay` is often installed with no sound server running).
+- macOS: `afplay -v <volume> <clip>`.
+- Linux: each of `paplay --volume=<volume × 65536>`, `pw-play --volume=<volume>`, `aplay` found on
+  `PATH`, in that order, until one plays (`paplay` is often installed with no sound server
+  running; `aplay` has no volume option).
+
+**Volume** (`volume`, 0.01 to 1, default 1, D73): the tag's own volume, applied at play time, so a
+change needs no render. Windows' player has no volume option: the detached helper always runs
+there and sets the player's own volume (pycaw) once it opens its audio session, even at 100%,
+because Windows remembers each app's last volume.
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
 
 When a setting below is on, the detached process becomes
-`python -m developer_tags.detached [--music-only] [--duck LEVEL] <player...>`, which does the
-checks and then runs the player. A push waits for none of it.
+`python -m developer_tags.detached [--music-only] [--duck LEVEL] [--volume V] <player...>`, which
+does the checks and then runs the player. On Windows it always runs, for the volume. A push waits for none of it.
 
 **Only while music plays** (`music_only = true`, D64-D66). A push plays its tag only while a media
 player reports Playing: Windows asks its media controls (pywinrt); Linux asks every MPRIS player
@@ -185,6 +191,7 @@ style = "Shouting with excitement, hype, like a rap producer tag."
 muted = false
 duck = false        # lower other audio while a tag plays (§5)
 duck_level = 0.3    # to 30% of its volume
+volume = 1.0        # the tags' own volume, 0.01 to 1 (§5)
 music_only = false  # pushes play a tag only while music is playing (§5)
 
 [[tags]]
@@ -218,12 +225,13 @@ The CLI is `developer-tags` (D15, D21):
 
 | Command | Does | Milestone |
 |---|---|---|
-| `setup [--name NAME] [--engine qwen\|elevenlabs] [--elevenlabs-voice ID] [--duck \| --no-duck] [--music-only \| --no-music-only]` | asks the name (prefilled from git; `--name` skips the question, D42), the engine and for ElevenLabs the voice (D69, D72) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `setup [--name NAME] [--engine qwen\|elevenlabs] [--elevenlabs-voice ID] [--duck \| --no-duck] [--music-only \| --no-music-only] [--volume PERCENT]` | asks the name (prefilled from git; `--name` skips the question, D42), the engine and for ElevenLabs the voice (D69, D72) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66) and the tags' volume in percent (default: the stored one, else 100; D73), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
 | `uninstall` | restores anything left lowered (§5), removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
 | `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
 | `off` / `on` | mute / unmute | M1 |
 | `music-only on` / `music-only off` | pushes play a tag only while music is playing, or always (§5) | after M1 (D64) |
+| `volume [PERCENT]` | show the tags' volume, or set it (1 to 100) (§5) | after M2 (D73) |
 | `duck on` / `duck off` | lower other audio while a tag plays, or not (§5); `off` restores anything left lowered | after M1 (D61) |
 
 ## 8. Install, upgrade, uninstall

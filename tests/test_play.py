@@ -28,7 +28,11 @@ def test_linux_player_tries_each_found_player(env, monkeypatch, tmp_path):
     monkeypatch.setattr(play.shutil, "which", lambda p: None if p == "pw-play" else f"/usr/bin/{p}")
     cmd = play.player_command(tmp_path / "c.wav")
     assert cmd[:2] == ["sh", "-c"] and cmd[-1] == str(tmp_path / "c.wav")
-    assert cmd[2] == 'paplay "$1" 2>/dev/null || aplay "$1" 2>/dev/null', "fall back in order"
+    assert cmd[2] == 'paplay --volume=65536 "$1" 2>/dev/null || aplay "$1" 2>/dev/null', "in order"
+    cmd = play.player_command(tmp_path / "c.wav", 0.5)
+    assert cmd[2].startswith('paplay --volume=32768 "$1"'), "the tag volume (D73)"
+    monkeypatch.setattr(play.shutil, "which", lambda p: f"/usr/bin/{p}")
+    assert 'pw-play --volume=0.5 "$1"' in play.player_command(tmp_path / "c.wav", 0.5)[2]
     monkeypatch.setattr(play.shutil, "which", lambda p: None)
     with pytest.raises(play.PlayError):
         play.player_command(tmp_path / "c.wav")

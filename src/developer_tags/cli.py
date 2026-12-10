@@ -25,9 +25,9 @@ def _ask_name(default: str) -> str:
             return answer
 
 
-def _ask_duck(default: bool) -> bool:
-    answer = input(f"Lower other audio while a tag plays? [{'Y/n' if default else 'y/N'}]: ")
-    return answer.strip().lower().startswith("y") if answer.strip() else default
+def _ask_yes_no(question: str, default: bool) -> bool:
+    answer = input(f"{question} [{'Y/n' if default else 'y/N'}]: ").strip().lower()
+    return answer.startswith("y") if answer else default
 
 
 def cmd_setup(args: argparse.Namespace) -> int:
@@ -46,10 +46,17 @@ def cmd_setup(args: argparse.Namespace) -> int:
     if settings is None:
         settings = Settings(name=name)
     settings.name = name
+    # D63, D66: asked in a terminal; a re-run keeps the stored answer as the default.
     if args.duck is not None:
         settings.duck = args.duck
-    elif sys.stdin.isatty():  # D63: asked once; a re-run keeps the stored answer as default
-        settings.duck = _ask_duck(settings.duck)
+    elif sys.stdin.isatty():
+        settings.duck = _ask_yes_no("Lower other audio while a tag plays?", settings.duck)
+    if args.music_only is not None:
+        settings.music_only = args.music_only
+    elif sys.stdin.isatty():
+        settings.music_only = _ask_yes_no(
+            "Play tags only while music is playing?", settings.music_only
+        )
     config.save(settings)
     print(f"settings: {config.config_path()}")
     print(f"hook: {hook.install()}")
@@ -109,6 +116,18 @@ def cmd_duck(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_music_only(args: argparse.Namespace) -> int:
+    settings = config.load()
+    settings.music_only = args.state == "on"
+    config.save(settings)
+    print(
+        "pushes play a tag only while music is playing"
+        if settings.music_only
+        else "every push plays a tag"
+    )
+    return 0
+
+
 def _model_cache() -> Path | None:
     try:
         from huggingface_hub.constants import HF_HUB_CACHE
@@ -157,6 +176,11 @@ def build_parser() -> argparse.ArgumentParser:
         action=argparse.BooleanOptionalAction,
         help="lower other audio while a tag plays (skips the question)",
     )
+    s.add_argument(
+        "--music-only",
+        action=argparse.BooleanOptionalAction,
+        help="play tags only while music is playing (skips the question)",
+    )
     s.set_defaults(func=cmd_setup)
     s = sub.add_parser("render", help="render missing clips after editing the settings")
     s.set_defaults(func=cmd_render)
@@ -171,6 +195,9 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("duck", help="lower other audio while a tag plays: on or off")
     s.add_argument("state", choices=["on", "off"])
     s.set_defaults(func=cmd_duck)
+    s = sub.add_parser("music-only", help="play tags only while music is playing: on or off")
+    s.add_argument("state", choices=["on", "off"])
+    s.set_defaults(func=cmd_music_only)
     s = sub.add_parser("uninstall", help="remove the hook, settings and clips; keep the model")
     s.set_defaults(func=cmd_uninstall)
     return p

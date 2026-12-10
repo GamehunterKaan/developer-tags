@@ -122,9 +122,18 @@ platform's own player, started detached so the hook can exit (D37):
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
 
-**Lowering other audio** (`duck = true`, D61-D63). The detached process becomes
-`python -m developer_tags.duck LEVEL <player...>`: it lowers other audio to `duck_level` of its
-volume, runs the player, and restores. A push waits for none of it.
+When a setting below is on, the detached process becomes
+`python -m developer_tags.detached [--music-only] [--duck LEVEL] <player...>`, which does the
+checks and then runs the player. A push waits for none of it.
+
+**Only while music plays** (`music_only = true`, D64-D66). A push plays its tag only while a media
+player reports Playing: Windows asks its media controls (pywinrt); Linux asks every MPRIS player
+over D-Bus (`gdbus`); macOS asks the Music and Spotify apps (AppleScript), only when already
+running. Paused media, games, calls and notification sounds don't count. When the check can't
+tell or fails, the tag stays silent and the failure is logged (D65). A plain `play` always plays.
+
+**Lowering other audio** (`duck = true`, D61-D63): other audio goes to `duck_level` of its
+volume while the player runs, then back.
 
 - Windows: every other app's audio session (WASAPI, through pycaw), lowered before the player
   starts so the tag's own session is untouched.
@@ -140,7 +149,7 @@ failing to lower or restore is logged and never stops the tag.
 Test seams (D40): `DEVELOPER_TAGS_CONFIG_DIR` and `DEVELOPER_TAGS_CACHE_DIR` replace the two
 folders; `DEVELOPER_TAGS_PLAYER` replaces the player with a command that gets the clip path as its
 last argument; `DEVELOPER_TAGS_DUCK_LOG` replaces lowering and restoring with lines written to that
-file. The tests use them; they are not documented for users.
+file; `DEVELOPER_TAGS_MUSIC` answers the music check (`playing` or anything else). The tests use them; they are not documented for users.
 `--from-hook` writes errors to the log (§9) instead of the terminal and never exits non-zero.
 When muted (`off`), `play --from-hook` does nothing; a plain `play` still plays.
 
@@ -158,6 +167,7 @@ style = "Shouting with excitement, hype, like a rap producer tag."
 muted = false
 duck = false        # lower other audio while a tag plays (§5)
 duck_level = 0.3    # to 30% of its volume
+music_only = false  # pushes play a tag only while music is playing (§5)
 
 [[tags]]
 text = "{name} on the stack!"
@@ -190,11 +200,12 @@ The CLI is `developer-tags` (D15, D21):
 
 | Command | Does | Milestone |
 |---|---|---|
-| `setup [--name NAME] [--duck \| --no-duck]` | asks the name (prefilled from git; `--name` skips the question, D42) and, in a terminal, whether to lower other audio (default: the stored answer, else no; D63), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
+| `setup [--name NAME] [--duck \| --no-duck] [--music-only \| --no-music-only]` | asks the name (prefilled from git; `--name` skips the question, D42) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
 | `uninstall` | restores anything left lowered (§5), removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
 | `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
 | `off` / `on` | mute / unmute | M1 |
+| `music-only on` / `music-only off` | pushes play a tag only while music is playing, or always (§5) | after M1 (D64) |
 | `duck on` / `duck off` | lower other audio while a tag plays, or not (§5); `off` restores anything left lowered | after M1 (D61) |
 
 ## 8. Install, upgrade, uninstall

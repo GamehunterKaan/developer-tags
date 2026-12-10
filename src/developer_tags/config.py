@@ -84,6 +84,7 @@ class Settings:
     muted: bool = False
     duck: bool = False  # lower other audio while a tag plays (D61-D63)
     duck_level: float = DEFAULT_DUCK_LEVEL
+    music_only: bool = False  # pushes play only while a media player is playing (D64-D66)
     tags: list[Tag] = field(default_factory=lambda: [Tag(t) for t in DEFAULT_TAGS])
     version: int = VERSION
 
@@ -111,6 +112,7 @@ def load(path: Path | None = None) -> Settings:
             muted=bool(data.get("muted", False)),
             duck=bool(data.get("duck", False)),
             duck_level=float(data.get("duck_level", DEFAULT_DUCK_LEVEL)),
+            music_only=bool(data.get("music_only", False)),
             tags=tags,
         )
     except (KeyError, TypeError) as e:
@@ -133,6 +135,7 @@ def save(settings: Settings, path: Path | None = None) -> None:
         "muted": settings.muted,
         "duck": settings.duck,
         "duck_level": settings.duck_level,
+        "music_only": settings.music_only,
         "tags": tags,
     }
     path.parent.mkdir(parents=True, exist_ok=True)

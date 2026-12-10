@@ -355,3 +355,25 @@ next tag or `duck off`.
 and no `--duck` / `--no-duck` was given; a re-run keeps the stored answer as its default.
 `developer-tags duck on` / `duck off` change it later. The setting doesn't change any clip.
 *The price:* one more question at setup.
+
+**D64. A tag can be limited to when music is playing; "music" means a media player reporting
+Playing (the main session's recommendation, taken by the product owner, 2026-12-10).**
+*Decision:* `music_only = true` makes a push play its tag only while a media player is playing:
+Windows asks its media controls (pywinrt, `GlobalSystemMediaTransportControlsSessionManager`),
+Linux asks every MPRIS player over D-Bus (`gdbus`), macOS asks the Music and Spotify apps
+(AppleScript) when they're running. Paused media, games, calls and notification sounds don't
+count. The check runs in the detached player process, so a push waits for none of it. *The price:*
+three more Windows-only packages (pywinrt); on macOS a browser or other player is invisible, so
+the tag stays silent there.
+
+**D65. When the check can't tell, the tag stays silent (the product owner, 2026-12-10).** Asked
+whether to play when there's no media-controls support or the check fails; the answer: stay
+silent. *Decision:* anything but a confirmed Playing means no tag; a failed check is logged.
+*The price:* on a machine where the check can't work (no D-Bus session on Linux, a Mac playing
+from a browser), `music_only` silences every tag.
+
+**D66. `music_only` is off by default; setup asks, like lowering audio (the product owner,
+2026-12-10).** *Decision:* setup asks once in a terminal ("Play tags only while music is playing?
+[y/N]"), `--music-only` / `--no-music-only` skip the question, and `developer-tags music-only on` /
+`off` change it later. It applies only to pushes: a plain `developer-tags play` always plays, as
+when muted. *The price:* a second question at setup.

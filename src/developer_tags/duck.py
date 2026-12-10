@@ -1,8 +1,9 @@
 """Lowering other audio while a tag plays (SPEC §5, D61-D63).
 
-Runs in the detached player process: `python -m developer_tags.duck LEVEL PLAYER...` lowers every
-other app's audio, runs the player and restores. The volumes before lowering are saved to a file in
-the cache folder, so a player killed mid-tag is restored by the next tag, `duck off` or `uninstall`.
+Runs in the detached player process (`developer_tags.detached --duck LEVEL PLAYER...`): lowers
+every other app's audio, runs the player and restores. The volumes before lowering are saved to a
+file in the cache folder, so a player killed mid-tag is restored by the next tag, `duck off` or
+`uninstall`.
 """
 
 from __future__ import annotations
@@ -242,7 +243,3 @@ def run(level: float, player: list[str], b=None) -> None:
                 end(token, b)
             except Exception as e:  # noqa: BLE001
                 log(f"duck: restoring failed: {type(e).__name__}: {e}")
-
-
-if __name__ == "__main__":
-    run(float(sys.argv[1]), sys.argv[2:])

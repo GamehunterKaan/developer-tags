@@ -92,7 +92,13 @@ def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
     line = f"{by_file.get(clip.name, '(stale clip)')} -> {clip}"
     if not dry_run:
         cmd = player_command(clip)
-        if settings.duck:  # lower other audio around the player, in the detached process (D61)
-            cmd = [sys.executable, "-m", "developer_tags.duck", str(settings.duck_level), *cmd]
+        # Both checks run in the detached process, so the push waits for neither (D61, D64).
+        extra = []
+        if from_hook and settings.music_only:  # a plain `play` always plays (D66)
+            extra.append("--music-only")
+        if settings.duck:
+            extra += ["--duck", str(settings.duck_level)]
+        if extra:
+            cmd = [sys.executable, "-m", "developer_tags.detached", *extra, *cmd]
         start_detached(cmd)
     return line

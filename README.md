@@ -30,9 +30,15 @@ pipx install developer-tags --pip-args="--extra-index-url https://download.pytor
 `setup` asks your name (it suggests your git `user.name`), installs a global git pre-push hook
 and renders the tags. On a laptop CPU that takes a couple of minutes the first time.
 
-Setup also asks whether to lower other audio (music, videos) while a tag plays; `developer-tags
-duck on` / `duck off` change it later. On macOS only the Music and Spotify apps are lowered, and
-the first time macOS asks to let your terminal control them.
+Setup also asks two things, both off unless you say yes:
+
+- Lower other audio (music, videos) while a tag plays? `developer-tags duck on` / `off` change it.
+- Play tags only while music is playing (Spotify, a YouTube tab, any player in your OS's media
+  controls)? `developer-tags music-only on` / `off` change it. When developer tags can't tell,
+  it stays silent.
+
+On macOS both only see the Music and Spotify apps, and the first time macOS asks to let your
+terminal control them.
 
 If the voice says your name wrong, spell it the way it sounds: `developer-tags setup --name Kaahn`
 re-renders the tags (the name is only ever spoken).
@@ -46,6 +52,7 @@ Push as usual. Other commands:
 | `developer-tags play` | play a random tag now (`--dry-run` prints which one) |
 | `developer-tags off` / `on` | mute / unmute pushes |
 | `developer-tags duck on` / `off` | lower other audio while a tag plays, or not |
+| `developer-tags music-only on` / `off` | play tags only while music is playing, or always |
 | `developer-tags render` | render new clips after you edit your tags |
 | `developer-tags setup` | run again to change your name |
 | `developer-tags uninstall` | remove the hook, settings and clips (the model stays; it prints where) |

@@ -377,3 +377,10 @@ from a browser), `music_only` silences every tag.
 [y/N]"), `--music-only` / `--no-music-only` skip the question, and `developer-tags music-only on` /
 `off` change it later. It applies only to pushes: a plain `developer-tags play` always plays, as
 when muted. *The price:* a second question at setup.
+
+**D67. The first PyPI release is 0.1.0 (the main session's choice, 2026-12-10).** The product owner
+asked to publish to PyPI. *Decision:* version 0.1.0, author "Kaan" (no email), MIT, the sdist
+limited to `src`, `tests`, README, LICENSE and pyproject (the working folder holds untracked notes
+and audio), tagged `v0.1.0` on GitHub. The upload uses the product owner's own PyPI token, typed
+by them at twine's prompt. *The price:* a version number on PyPI can never be reused, even after
+deleting it.

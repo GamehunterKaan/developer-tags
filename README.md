@@ -7,8 +7,6 @@ The voice is rendered once, on your machine, by a local text-to-speech model
 ([Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B), and saved as short clips. A push only
 plays a clip, so it stays fast. Nothing leaves your machine except the one-time model download.
 
-> Not released yet: this README describes the first release (M2 in [SPEC.md](SPEC.md)).
-
 ## Install
 
 You need Python 3.12 or newer, git, and about 6 GB of disk (PyTorch plus the 4.3 GB model).

@@ -112,6 +112,11 @@ Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render
 - **If you already use a global hooks folder**, `setup` changes nothing and prints the one line to
   add to your own pre-push hook.
 - The tag plays when the push starts, so a push the remote rejects still plays one.
+- **Run `setup` from a normal terminal, not from inside the Claude desktop app** (or another app
+  installed from the Microsoft Store). Those apps keep a private copy of `%LOCALAPPDATA%`, so setup
+  run from one of their sessions writes the hook there. Pushes from that app then use that copy
+  instead of your real setup. Pushes from Claude sessions still play a tag when setup was run
+  outside.
 
 
 ## License

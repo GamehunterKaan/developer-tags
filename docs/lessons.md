@@ -60,6 +60,10 @@ session the same afternoon.
   `~/.gitconfig`. Outside the app that path didn't exist, so git ran no pre-push hook in any repo,
   silently, and `developer-tags play` found no settings (2026-12-10). Run setup, play and uninstall
   against the real machine from the user's own terminal, never from a Claude session's shell.
+  The private copy also shadows the real folder for the app's own sessions: once setup had run
+  outside, pushes from Claude sessions still ran the stale private hook, which started a deleted
+  `.venv` and failed silently. Moving the private `developer-tags` folder away let sessions read
+  the real one, and their pushes played (2026-12-11).
 - **`paplay` can be installed with no sound server running** (a headless Ubuntu with
   `pulseaudio-utils`): it fails with "Connection refused" at once. Picking the first player on
   `PATH` played nothing; the player now tries each one found until one plays (2026-12-10).

@@ -9,7 +9,7 @@ Windows, macOS and Linux.
 Since then: lowering other audio (D61-D63) and playing only while music plays (D64-D66), both in
 0.1.0; 0.2.0 (2026-12-10), published by GitHub release (D68): ElevenLabs (D69-D72) and Qwen as
 an extra (D71); 0.3.0 (2026-12-10): the tags' volume (D73) and normalized clips (D74). 0.4.0 (2026-12-17): 40 default
-tags (D75). Update this paragraph when the status changes.
+tags (D75); 0.4.1 (2026-12-17): 39 (D76), and setup without the engine's notices. Update this paragraph when the status changes.
 
 ## Read first
 

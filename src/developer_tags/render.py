@@ -89,13 +89,32 @@ def normalize_all() -> int:
     return changed
 
 
+@contextlib.contextmanager
+def _quiet():
+    """Hide what's printed inside: sys.stdout, sys.stderr, and the process's own stderr, which a
+    child process such as the shell writes to directly."""
+    sys.stdout.flush()
+    sys.stderr.flush()
+    saved = os.dup(2)
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    try:
+        os.dup2(devnull, 2)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            yield
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+        os.close(devnull)
+
+
 def _load_model():
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")  # D24
-    # qwen_tts prints SoX and flash-attn notices on import; they mean nothing here.
-    with contextlib.redirect_stdout(io.StringIO()):
-        import torch
-        from qwen_tts import Qwen3TTSModel
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    from transformers.utils import logging as transformers_logging
 
+    # Without this, every clip logs "Setting `pad_token_id` to `eos_token_id`".
+    transformers_logging.set_verbosity_error()
     if torch.cuda.is_available():
         kwargs = {"device_map": "cuda:0", "dtype": torch.bfloat16}
     else:
@@ -114,9 +133,12 @@ def _load_model():
 
 def _qwen_writer(progress: Callable[[str], None]) -> Callable[[clips.Clip, Path], None]:
     try:
-        import qwen_tts  # noqa: F401
-        import soundfile
-        import torch  # noqa: F401
+        # qwen_tts prints flash-attn and SoX notices on import, and its sox package runs
+        # `sox -h` through the shell, which complains on stderr; they mean nothing here.
+        with _quiet():
+            import qwen_tts  # noqa: F401
+            import soundfile
+            import torch  # noqa: F401
     except ImportError as e:
         raise RenderError(f"the local voice needs the qwen extra (D71): {QWEN_EXTRA}") from e
     progress(f"loading the voice model ({clips.MODEL_ID}); the first time downloads ~4.3 GB")

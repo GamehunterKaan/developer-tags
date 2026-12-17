@@ -34,7 +34,13 @@ session the same afternoon.
   (`OSError: [WinError 1314]` creating `snapshots/<rev>/README.md`), even though huggingface_hub
   0.36.2 reports symlinks as unsupported. Download only what the model needs
   (`allow_patterns=["*.json", "*.txt", "*.safetensors"]`), as `render._load_model` does.
-- **`import qwen_tts` prints SoX and flash-attn notices to stdout.** Harmless; `render` hides them.
+- **`import qwen_tts` prints SoX and flash-attn notices, and not only to stdout.** Harmless, but
+  hiding them took three tries: the extra check in `_qwen_writer` imported `qwen_tts` before
+  `_load_model`'s `redirect_stdout`, so the notices showed in every setup up to 0.4.0; the sox
+  package runs `os.popen('sox -h')`, and the shell's "'sox' is not recognized" goes to the
+  process's own stderr, past `sys.stderr`; and transformers logs "Setting `pad_token_id`" once
+  per clip. `render._quiet()` swaps file descriptor 2 for the import, and `_load_model` sets
+  transformers' logging to errors (2026-12-17).
 
 ### Windows
 
@@ -83,6 +89,9 @@ session the same afternoon.
   `--pip-args=--no-cache-dir`, while PyPI's index and `pip index versions` in the same venv already
   listed the new one. `pipx runpip developer-tags install --upgrade --no-cache-dir
   "developer-tags[qwen]==X"` upgraded at once (2026-12-10).
+- **After `pipx runpip ... install`, `pipx list` still shows the old version**: it reads its own
+  `pipx_metadata.json`, which `runpip` doesn't update (it said 0.2.0 with 0.4.0 installed). Check
+  with `pipx runpip developer-tags show developer-tags` instead (2026-12-17).
 - **AppleScript to an app over SSH hangs on a Mac**: the first Apple Event from a new parent needs
   Automation permission, and an SSH session can't show the prompt. `osascript` printed nothing and
   never returned; lowering on macOS can only be checked at the Mac's own screen (2026-12-10).

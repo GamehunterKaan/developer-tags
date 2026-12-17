@@ -450,3 +450,10 @@ repo!", "Another commit from {name}!", "Fresh from {name}!", "{name} on the bran
 settings files get the list: an existing tag list is the developer's and is not touched.
 *The price:* a first `setup` renders four times as many clips: about 4 minutes after the model
 load on a CPU, and four times the ElevenLabs credits; `pytest -m model` takes as long.
+
+**D76. "{name} on the commit, yeah!" leaves the default tags (the product owner, 2026-12-17).**
+At the listening check of 0.4.0 the line came out badly twice in a row with Qwen's `vivian`: sung
+the first time, with a strong accent the second. *Decision:* drop it; the default tag list has 39
+lines (SPEC §6). It added little next to "{name} on the keys!" and "{name} on the stack!".
+"Who pushed that? {name} pushed that!" also came out badly once and stays: its second take sounded
+fine. Existing settings keep the line until their owner removes it (D75).

@@ -56,7 +56,6 @@ DEFAULT_TAGS = [  # D19, D75
     "Merge conflicts fear {name}!",
     "{name} cooked it, git served it!",
     "Ain't no rollback, it's {name}!",
-    "{name} on the commit, yeah!",
     "One more for {name}!",
     "Another day, another push from {name}!",
     "Hold up... {name} pushed again!",

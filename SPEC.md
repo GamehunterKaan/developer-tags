@@ -100,7 +100,7 @@ NVIDIA GPU when one is present, otherwise on the CPU in float32 (D9, D39).
 tag."; language English. Any tag may set its own style.
 
 **Speed** (measured on this project's Windows PC, 16 CPU threads, no GPU, D18): about 70 s to load
-the model, then 4-8 s per tag; the ten tags of 0.3.0 rendered in about 50 s, so the 40 default tags (D75) take about 4 minutes
+the model, then 4-8 s per tag; the ten tags of 0.3.0 rendered in about 50 s, so the 39 default tags (D75, D76) take about 4 minutes
 after the load.
 
 **Long renders** are kept as they are (D34): the engine occasionally runs on (one 2 s line came
@@ -213,7 +213,7 @@ The settings file is a **public interface** (D30): `version` is required, and ev
 reads every earlier version. The name is set only here (D4); `setup` asks for it, prefilled with
 `git config user.name`.
 
-**Default tag list** (D19, D75), all original lines, written in the shape of real producer tags
+**Default tag list** (D19, D75, D76), all original lines, written in the shape of real producer tags
 (a name drop, a call and answer, a hype line) about pushing code:
 
 1. `{name} on the stack!`
@@ -252,10 +252,9 @@ reads every earlier version. The name is set only here (D4); `setup` asks for it
 34. `Merge conflicts fear {name}!`
 35. `{name} cooked it, git served it!`
 36. `Ain't no rollback, it's {name}!`
-37. `{name} on the commit, yeah!`
-38. `One more for {name}!`
-39. `Another day, another push from {name}!`
-40. `Hold up... {name} pushed again!`
+37. `One more for {name}!`
+38. `Another day, another push from {name}!`
+39. `Hold up... {name} pushed again!`
 
 ## 7. Commands
 

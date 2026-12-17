@@ -81,7 +81,7 @@ def test_settings_defaults(env):
     assert data["voice"] == "vivian"
     assert data["style"] == config.DEFAULT_STYLE
     assert [t["text"] for t in data["tags"]] == config.DEFAULT_TAGS
-    assert len(data["tags"]) == 40
+    assert len(data["tags"]) == 39
 
 
 def test_settings_reads_version_1_file(env):

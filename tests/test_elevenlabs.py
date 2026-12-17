@@ -69,7 +69,7 @@ def test_audio_tag():
 def test_render_with_elevenlabs(env, api):
     s = config.Settings(name="Kaan", engine="elevenlabs", elevenlabs_voice="v1")
     config.save(s)
-    assert render.render(s, progress=lambda m: None) == 10
+    assert render.render(s, progress=lambda m: None) == len(config.DEFAULT_TAGS)
     assert sorted(p.name for p in config.clips_dir().glob("*.wav")) == sorted(
         c.file for c in clips.expected(s)
     )
@@ -124,7 +124,7 @@ def test_setup_with_elevenlabs_flags(env, api):
                      "--elevenlabs-voice", "v2"]) == 0  # fmt: skip
     s = config.load()
     assert (s.engine, s.elevenlabs_voice) == ("elevenlabs", "v2")
-    assert len(list(config.clips_dir().glob("*.wav"))) == 10
+    assert len(list(config.clips_dir().glob("*.wav"))) == len(config.DEFAULT_TAGS)
 
 
 def test_setup_elevenlabs_without_voice_saves_nothing(env, api, capsys):

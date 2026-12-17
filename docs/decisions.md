@@ -438,3 +438,15 @@ standard library (no numpy in the light install), clips from before included; th
 change, so nothing re-renders and ElevenLabs credits aren't spent again. Raising the system
 volume during a tag was rejected: a killed player could leave it raised. *The price:* still capped
 at the system volume; peak normalization evens the maximum, not perceived loudness.
+
+**D75. Forty default tags, written in the shape of real producer tags (the product owner,
+2026-12-17).** The ask: "lot more tags", good ones, "not sounding like slop", using real producer
+tags for ideas. *Decision:* the default tag list grows from ten to 40 (SPEC §6). The lines borrow
+the shapes of real tags (the name drop of "Southside on the track", the call of "Yo Pi'erre, you
+wanna come out here?", the "made another one" of Jetsonmade, the crowd line of DJ Khaled) and put
+pushing code in them; none copies a real tag's words, so D19's "all original lines" holds. The
+five strongest of the ten stay; five flat ones go ("Pushed by {name}!", "It's {name} in the
+repo!", "Another commit from {name}!", "Fresh from {name}!", "{name} on the branch!"). Only new
+settings files get the list: an existing tag list is the developer's and is not touched.
+*The price:* a first `setup` renders four times as many clips: about 4 minutes after the model
+load on a CPU, and four times the ElevenLabs credits; `pytest -m model` takes as long.

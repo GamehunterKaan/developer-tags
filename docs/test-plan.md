@@ -44,7 +44,7 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_play_dry_run_no_repeat`: 50 dry runs over the default tag list never pick the same clip twice in a row | SPEC §5, D19, D21 | **LOCAL** |
 | `test_play_silent_without_clips`: no clips → `play --from-hook` exits 0, plays nothing | SPEC §2, D8 | **LOCAL** |
 | `test_clip_name_inputs`: changing tag text, name, style, voice or model revision changes the clip name; nothing else does | SPEC §4, D39 | **LOCAL** |
-| `test_settings_defaults`: a fresh setup writes `version = 1`, the name, `vivian`, the default style and the ten default tags | SPEC §6, D19, D30, D38 | **LOCAL** |
+| `test_settings_defaults`: a fresh setup writes `version = 1`, the name, `vivian`, the default style and the 40 default tags | SPEC §6, D19, D30, D38 | **LOCAL** |
 | `test_setup_uninstall_roundtrip`: with a throwaway `GIT_CONFIG_GLOBAL`, setup then uninstall leaves git config and folders byte-identical; the model cache is untouched | SPEC §7, D23, D32 | **LOCAL** |
 | `test_setup_rerun`: a second setup changes the name, renders only missing clips, leaves one hook | SPEC §7, D39 | **LOCAL** |
 | `test_hook_survives_missing_interpreter`: the hook's Python is gone → the push still succeeds | SPEC §3, D8, D41 | **LOCAL** |
@@ -55,7 +55,7 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_stale_clips_still_play_and_mark`: after a name change the old clips play and the stale marker is written | SPEC §4, D31 | **LOCAL** |
 | `test_settings_reads_version_1_file`, `test_settings_rejects_unknown_version` | SPEC §6, D30 | **LOCAL** |
 | `test_play_without_setup_fails_cleanly`: `play` explains; `play --from-hook` exits 0 | SPEC §5, D8 | **LOCAL** |
-| `test_render_default_tags` (`-m model`): setup renders all ten default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
+| `test_render_default_tags` (`-m model`): setup renders all 40 default tags to playable WAVs | SPEC §4, D18, D34 | **LOCAL** |
 | `test_real_player_outlives_the_push` (Windows): a real push with the real player on 4 s silent clips; the player is still running 2 s in | SPEC §5, D8, D37 | **LOCAL** |
 | `test_end_to_end_push_plays_rendered_clip` (`-m model`): setup renders with the model, a real push starts the player on a rendered clip, uninstall cleans up | SPEC §2-§5, D6 | **LOCAL** |
 | `test_lowers_while_playing_and_restores`, `test_restores_when_the_player_fails`: other audio is lowered while the player runs and restored after, even when the player fails | SPEC §5, D61, D62 | **LOCAL** |
@@ -75,6 +75,6 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_qwen_clip_names_are_unchanged`, `test_elevenlabs_clip_names_follow_engine_voice_and_model`, `test_audio_tag` | SPEC §4, D69, D72 | **LOCAL** |
 | `test_setup_with_elevenlabs_flags`, `test_setup_elevenlabs_without_voice_saves_nothing`, `test_qwen_without_the_extra_names_the_install_line`, `test_unknown_engine_is_refused` | SPEC §6-§8, D69, D71 | **LOCAL** |
 | The light install: `pip install -e ".[dev]"` without PyTorch, then the gate (what the release workflow runs) | SPEC §8, D68, D71 | **LAB** (Linux), and the workflow itself on each release |
-| ElevenLabs for real, when `elevenlabs.py` changes: setup with the product owner's key lists the account's voices, renders the ten tags, a push plays one | SPEC §4, D69-D72 | **HW** (the product owner's key and ears) |
+| ElevenLabs for real, when `elevenlabs.py` changes: setup with the product owner's key lists the account's voices, renders the default tags, a push plays one | SPEC §4, D69-D72 | **HW** (the product owner's key and ears) |
 | Lowering on macOS: Music running → its volume drops during a tag and comes back | SPEC §5, D61 | **HW** (a Mac with a GUI; not possible over SSH, docs/lessons.md) |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

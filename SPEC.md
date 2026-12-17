@@ -100,7 +100,8 @@ NVIDIA GPU when one is present, otherwise on the CPU in float32 (D9, D39).
 tag."; language English. Any tag may set its own style.
 
 **Speed** (measured on this project's Windows PC, 16 CPU threads, no GPU, D18): about 70 s to load
-the model, then 4-8 s per tag; the ten default tags rendered in about 50 s.
+the model, then 4-8 s per tag; the ten tags of 0.3.0 rendered in about 50 s, so the 40 default tags (D75) take about 4 minutes
+after the load.
 
 **Long renders** are kept as they are (D34): the engine occasionally runs on (one 2 s line came
 out as 16.7 s). No length cap or retry.
@@ -212,18 +213,49 @@ The settings file is a **public interface** (D30): `version` is required, and ev
 reads every earlier version. The name is set only here (D4); `setup` asks for it, prefilled with
 `git config user.name`.
 
-**Default tag list** (D19), all original lines:
+**Default tag list** (D19, D75), all original lines, written in the shape of real producer tags
+(a name drop, a call and answer, a hype line) about pushing code:
 
 1. `{name} on the stack!`
 2. `{name} made another one!`
-3. `Pushed by {name}!`
-4. `It's {name} in the repo!`
-5. `{name}, ship it!`
-6. `Another commit from {name}!`
-7. `{name} is cooking again!`
-8. `Fresh from {name}!`
-9. `{name} on the branch!`
-10. `Straight from {name}'s keyboard!`
+3. `{name} is cooking again!`
+4. `{name}, ship it!`
+5. `Straight from {name}'s keyboard!`
+6. `Who pushed that? {name} pushed that!`
+7. `Yo, {name}, you pushing again?`
+8. `Tests green, {name} on the scene!`
+9. `It compiles! {name} did that!`
+10. `Somebody stop {name}!`
+11. `Make some noise for {name}!`
+12. `Ladies and gentlemen... {name}!`
+13. `{name} in the building!`
+14. `{name} back at it again!`
+15. `{name} put that on main!`
+16. `{name} just shipped it!`
+17. `That's a {name} commit, baby!`
+18. `{name} with the heat!`
+19. `{name} going crazy on the keyboard!`
+20. `Late night push from {name}!`
+21. `{name} been coding all night!`
+22. `{name} said ship it, so we ship it!`
+23. `Straight to production! It's {name}!`
+24. `Reviewers can't keep up with {name}!`
+25. `No bugs, just {name}!`
+26. `{name}, they not ready!`
+27. `{name} don't miss!`
+28. `Okay, {name}, I see you!`
+29. `{name} pushed it, the servers felt it!`
+30. `First try! {name} didn't even run the tests!`
+31. `Coffee in, code out. {name}!`
+32. `{name} turned the repo up!`
+33. `{name} on the keys!`
+34. `Merge conflicts fear {name}!`
+35. `{name} cooked it, git served it!`
+36. `Ain't no rollback, it's {name}!`
+37. `{name} on the commit, yeah!`
+38. `One more for {name}!`
+39. `Another day, another push from {name}!`
+40. `Hold up... {name} pushed again!`
 
 ## 7. Commands
 

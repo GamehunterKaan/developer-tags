@@ -11,9 +11,9 @@ from developer_tags import config, render
 @pytest.mark.model
 def test_render_default_tags(env, settings):
     count = render.render(settings, progress=lambda line: print(line, flush=True))
-    assert count == 10
+    assert count == len(config.DEFAULT_TAGS)
     files = sorted(config.clips_dir().glob("*.wav"))
-    assert len(files) == 10
+    assert len(files) == len(config.DEFAULT_TAGS)
     for f in files:
         info = soundfile.info(f)
         seconds = info.frames / info.samplerate

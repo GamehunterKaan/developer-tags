@@ -37,7 +37,7 @@ def test_setup_uninstall_roundtrip(env, fake_render):
     assert cli.main(["setup", "--name", "Kaan"]) == 0
     assert hook.current_hooks_path()
     assert (hook.hooks_dir() / "pre-push").exists()
-    assert len(list(config.clips_dir().glob("*.wav"))) == 10
+    assert len(list(config.clips_dir().glob("*.wav"))) == len(config.DEFAULT_TAGS)
     assert cli.main(["uninstall"]) == 0
     assert _snapshot(env) == before, "uninstall leaves everything as before setup (D23)"
     assert not (env.root / "config").exists() and not (env.root / "cache").exists()
@@ -45,13 +45,15 @@ def test_setup_uninstall_roundtrip(env, fake_render):
 
 def test_setup_rerun(env, fake_render):
     assert cli.main(["setup", "--name", "Kaan"]) == 0
-    assert len(fake_render[-1]) == 10
+    assert len(fake_render[-1]) == len(config.DEFAULT_TAGS)
     assert cli.main(["setup", "--name", "Kaan"]) == 0
     assert fake_render[-1] == [], "a second setup renders nothing new (D39)"
     assert cli.main(["setup", "--name", "Ada"]) == 0
-    assert len(fake_render[-1]) == 10, "a new name re-renders every tag"
+    assert len(fake_render[-1]) == len(config.DEFAULT_TAGS), "a new name re-renders every tag"
     assert config.load().name == "Ada"
-    assert len(list(config.clips_dir().glob("*.wav"))) == 10, "old clips are removed"
+    assert len(list(config.clips_dir().glob("*.wav"))) == len(config.DEFAULT_TAGS), (
+        "old clips are removed"
+    )
     assert len(list(hook.hooks_dir().iterdir())) == 1
 
 

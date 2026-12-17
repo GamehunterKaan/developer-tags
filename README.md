@@ -94,7 +94,7 @@ music_only = false                # play only while music is playing
 tags = [
     { text = "{name} on the stack!" },
     { text = "{name} made another one!", style = "Proud and smug, slow, deep, like a movie trailer narrator." },
-    # ... the rest of the ten default tags
+    # ... the rest of the 40 default tags
 ]
 ```
 

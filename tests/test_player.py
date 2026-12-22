@@ -3,6 +3,7 @@ and git have exited. Silent on purpose: no test makes a sound."""
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import time
@@ -14,7 +15,9 @@ import soundfile
 from conftest import push, write_fake_clips
 from developer_tags import clips, config, hook
 
-pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="Windows player")
+pytestmark = pytest.mark.skipif(
+    sys.platform != "win32" or "CI" in os.environ, reason="Windows player, with a sound device"
+)
 
 
 def _player_alive(clip_name: str) -> bool:

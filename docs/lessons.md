@@ -19,7 +19,22 @@ session the same afternoon.
 - **`reference-transaction` is no success signal on its own:** it also fires on a push that sends
   nothing. `pre-push` input is empty in that case (D5).
 
+- **A global `core.hooksPath` silences every hook, not only the one you add** (`pre-commit`,
+  `commit-msg`, ...), and hooks in local bare repos too. Found by review two weeks after release;
+  the spike had only looked at `pre-push` (D77, 2026-12-22).
+- **A hook runs in the pushed repo's folder, and `python -m` imports from the current folder first:**
+  a `platformdirs.py` in a repo ran on push. Windows also looks for programs there first. Use
+  `python -P` and full paths (2026-12-22). To see the Windows case, unset
+  `NoDefaultCurrentDirectoryInExePath`, which Claude's own shell sets.
+- **`git config --global --get` ignores included files and the system config.** Use
+  `git config --show-scope --get-all` and filter by scope (2026-12-22).
+- **Git prints UTF-8; `subprocess` with `text=True` decodes with the system's code page on
+  Windows.** "Kağan" came back garbled and "李" crashed. Pass `encoding="utf-8"` (2026-12-22).
+
 ### Engines and Python environments
+
+- **`HF_HUB_DISABLE_TELEMETRY` is read when `huggingface_hub` is first imported**, which importing
+  `qwen_tts` does; set after that it has no effect (0.2.0 to 0.4.1; 2026-12-22).
 
 - **Chatterbox crashes on load in a fresh environment** (`TypeError: 'NoneType' object is not
   callable` at `perth.PerthImplicitWatermarker()`): its watermarker imports `pkg_resources`, which
@@ -55,7 +70,16 @@ session the same afternoon.
   a silent clip was played for real. Use `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP`;
   `test_real_player_outlives_the_push` guards it. Rule: a fake in tests needs one real run.
 
+- **`sys.stdin.isatty()` is true for `NUL`**, so a script's `setup` asked questions and crashed.
+  Only a real console answers `GetConsoleMode` (`cli._interactive`, 2026-12-22).
+
 ### Test venues
+
+- **`paplay` and `pw-play` are links to `pacat` and `pw-cat`**, and a stream's
+  `application.process.binary` is the link's target (both read `/proc/self/exe`). The exclusion by
+  link name never matched, and the fake `pactl` in the test had the same wrong name (2026-12-22).
+- **Back-to-back pushes make the hook look slow** (680 ms against 220 ms): tags still starting slow
+  the next push. `test_hook_overhead` waits for each tag to finish (2026-12-22).
 
 - **WSL can't start on this PC:** "virtualization is not enabled ... enable Virtual Machine
   Platform" (`Wsl/Service/CreateInstance/CreateVm/HCS/HCS_E_SERVICE_NOT_AVAILABLE`). Linux tests

@@ -5,6 +5,7 @@ The API key comes only from ELEVENLABS_API_KEY and is never written anywhere (D7
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import urllib.error
@@ -49,8 +50,8 @@ def _request(path: str, key: str, body: dict | None = None) -> bytes:
     except urllib.error.HTTPError as e:
         detail = e.read().decode("utf-8", "replace")[:300]
         raise ElevenLabsError(f"ElevenLabs answered {e.code}: {detail}") from e
-    except urllib.error.URLError as e:
-        raise ElevenLabsError(f"can't reach ElevenLabs: {e.reason}") from e
+    except (OSError, http.client.HTTPException) as e:  # URLError, a timeout, a dropped connection
+        raise ElevenLabsError(f"can't reach ElevenLabs: {getattr(e, 'reason', e)}") from e
 
 
 def voices(key: str) -> list[tuple[str, str]]:

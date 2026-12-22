@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 import urllib.request
+from http.client import RemoteDisconnected
 
 import pytest
 
@@ -145,3 +146,23 @@ def test_unknown_engine_is_refused(env):
     config.config_path().write_text(text.replace('engine = "qwen"', 'engine = "x"'))
     with pytest.raises(config.SettingsError, match="engine"):
         config.load()
+
+
+@pytest.mark.parametrize("error", [TimeoutError("timed out"), RemoteDisconnected("closed")])
+def test_a_lost_connection_is_a_clear_error(env, monkeypatch, error):
+    def urlopen(req, timeout=None):
+        raise error
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    with pytest.raises(elevenlabs.ElevenLabsError, match="can't reach ElevenLabs"):
+        elevenlabs.voices("test-key")
+
+
+def test_switching_engine_keeps_the_paid_clips(env, api, monkeypatch):
+    s = config.Settings(name="Kaan", engine="elevenlabs", elevenlabs_voice="v1")
+    render.render(s, progress=lambda m: None)
+    s.engine = "qwen"
+    monkeypatch.setattr(render, "_qwen_writer", lambda progress: lambda c, p: p.write_bytes(b"q"))
+    render.render(s, progress=lambda m: None)
+    s.engine = "elevenlabs"
+    assert render.missing(s) == []

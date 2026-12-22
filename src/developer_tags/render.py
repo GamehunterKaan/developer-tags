@@ -10,10 +10,11 @@ import os
 import sys
 import wave
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from . import clips
-from .config import Settings, cache_dir, clips_dir, log
+from .config import ENGINES, Settings, cache_dir, clips_dir, log
 
 PEAK = 0.891  # every clip's loudest sample: -1 dB below the maximum (D74)
 
@@ -40,11 +41,13 @@ def missing(settings: Settings) -> list[clips.Clip]:
 
 
 def remove_unmatched(settings: Settings) -> list[Path]:
+    """Delete clips no tag uses and what an interrupted render left. The other engine's clips stay:
+    going back to ElevenLabs must not cost its credits again."""
     folder = clips_dir()
     if not folder.is_dir():
         return []
-    keep = {c.file for c in clips.expected(settings)}
-    gone = [p for p in folder.glob("*.wav") if p.name not in keep]
+    keep = {c.file for e in ENGINES for c in clips.expected(replace(settings, engine=e))}
+    gone = [p for p in folder.glob("*.wav") if p.name not in keep] + [*folder.glob("*.tmp")]
     for p in gone:
         p.unlink()
     return gone
@@ -65,14 +68,16 @@ def normalize(path: Path) -> bool:
         samples.byteswap()
     peak = max(map(abs, samples), default=0)
     gain = PEAK * 32767 / peak if peak else 1.0
-    if abs(gain - 1) < 0.01:
+    # A WAV written while streaming doesn't know its length: its header gives a made-up one.
+    count = len(samples) // params.nchannels
+    if abs(gain - 1) < 0.01 and count == params.nframes:
         return False
     samples = array.array("h", (max(-32768, min(32767, round(s * gain))) for s in samples))
     if sys.byteorder == "big":
         samples.byteswap()
     tmp = path.with_name(path.name + ".tmp")
     with wave.open(str(tmp), "wb") as w:
-        w.setparams(params)
+        w.setparams(params._replace(nframes=count))
         w.writeframes(samples.tobytes())
     tmp.replace(path)
     return True
@@ -108,7 +113,6 @@ def _quiet():
 
 
 def _load_model():
-    os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")  # D24
     import torch
     from qwen_tts import Qwen3TTSModel
     from transformers.utils import logging as transformers_logging
@@ -132,6 +136,8 @@ def _load_model():
 
 
 def _qwen_writer(progress: Callable[[str], None]) -> Callable[[clips.Clip, Path], None]:
+    # Before the first import that brings in huggingface_hub, which reads it only then (D24).
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     try:
         # qwen_tts prints flash-attn and SoX notices on import, and its sox package runs
         # `sox -h` through the shell, which complains on stderr; they mean nothing here.

@@ -48,7 +48,11 @@ def player_command(clip: Path, volume: float = 1.0) -> list[str]:
     if sys.platform == "win32":
         path = str(clip).replace("'", "''")
         script = f"(New-Object Media.SoundPlayer '{path}').PlaySync()"
-        return ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
+        # The full path: Windows would first look for powershell.exe in the current folder, which
+        # is the repo being pushed.
+        root = os.environ.get("SystemRoot", r"C:\Windows")
+        powershell = rf"{root}\System32\WindowsPowerShell\v1.0\powershell.exe"
+        return [powershell, "-NoProfile", "-NonInteractive", "-Command", script]
     if sys.platform == "darwin":
         return ["afplay", "-v", f"{volume:g}", str(clip)]
     # Installed is not enough: paplay fails without a running sound server (docs/lessons.md),
@@ -58,7 +62,7 @@ def player_command(clip: Path, volume: float = 1.0) -> list[str]:
         raise PlayError("no audio player found (tried paplay, pw-play, aplay)")
     # aplay has no volume option; it runs only without a sound server.
     options = {"paplay": f"--volume={round(volume * 65536)} ", "pw-play": f"--volume={volume:g} "}
-    chain = " || ".join(f'{p} {options.get(p, "")}"$1" 2>/dev/null' for p in found)
+    chain = " || ".join(f'{p} {options.get(p, "")}"$1"' for p in found)
     return ["sh", "-c", chain, "developer-tags-player", str(clip)]
 
 
@@ -68,6 +72,8 @@ def start_detached(cmd: list[str]) -> None:
         "stdout": subprocess.DEVNULL,
         "stderr": subprocess.DEVNULL,
         "close_fds": True,
+        # Not the repo being pushed: Windows can't delete a folder a running process sits in.
+        "cwd": Path(sys.executable).parent,
     }
     if sys.platform == "win32":
         # Not DETACHED_PROCESS: PowerShell started without a console exits at once, playing
@@ -95,8 +101,8 @@ def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
     by_file = {c.file: c.text for c in clips.expected(settings)}
     line = f"{by_file.get(clip.name, '(stale clip)')} -> {clip}"
     if not dry_run:
-        cmd = player_command(clip, settings.volume)
-        # Both checks run in the detached process, so the push waits for neither (D61, D64).
+        player = player_command(clip, settings.volume)
+        # The checks run in the detached process, so the push waits for none of them (D61, D64).
         extra = []
         if from_hook and settings.music_only:  # a plain `play` always plays (D66)
             extra.append("--music-only")
@@ -105,7 +111,5 @@ def play(settings: Settings, *, from_hook: bool, dry_run: bool) -> str:
         if sys.platform == "win32":
             # Always set, even at 100%: Windows remembers the player's last volume (D73).
             extra += ["--volume", str(settings.volume)]
-        if extra:
-            cmd = [sys.executable, "-m", "developer_tags.detached", *extra, *cmd]
-        start_detached(cmd)
+        start_detached([sys.executable, "-P", "-m", "developer_tags.detached", *extra, *player])
     return line

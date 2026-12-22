@@ -16,18 +16,19 @@ class Fake:
     """Other apps' volumes: lower and restore act on this dict, like a real backend."""
 
     def __init__(self) -> None:
-        self.volumes = {"browser": 1.0, "spotify": 0.5}
+        self.now = {"browser": 1.0, "spotify": 0.5}
         self.calls: list[str] = []
 
-    def lower(self, level):
-        self.calls.append("lower")
-        saved = dict(self.volumes)
-        self.volumes = {k: v * level for k, v in self.volumes.items()}
-        return saved
+    def volumes(self):
+        return dict(self.now)
 
-    def restore(self, saved):
+    def lower(self, volumes, level):
+        self.calls.append("lower")
+        self.now = {k: v * level for k, v in volumes.items()}
+
+    def restore(self, volumes):
         self.calls.append("restore")
-        self.volumes.update(saved)
+        self.now.update(volumes)
 
 
 def test_lowers_while_playing_and_restores(env, monkeypatch):
@@ -36,15 +37,16 @@ def test_lowers_while_playing_and_restores(env, monkeypatch):
 
     class Player:
         def __init__(self, cmd):
-            self.pid = 1
+            self.pid, self.returncode = 1, 0
 
-        def wait(self):
-            seen.update(b.volumes)
+        def communicate(self):
+            seen.update(b.now)
+            return None, b""
 
-    monkeypatch.setattr(duck.subprocess, "Popen", Player)
+    monkeypatch.setattr(duck.subprocess, "Popen", lambda cmd, **kw: Player(cmd))
     duck.run(0.3, ["player", "clip.wav"], b)
     assert seen == {"browser": 0.3, "spotify": 0.15}, "lowered while the player runs"
-    assert b.volumes == {"browser": 1.0, "spotify": 0.5}, "restored after"
+    assert b.now == {"browser": 1.0, "spotify": 0.5}, "restored after"
     assert not duck.state_path().exists()
 
 
@@ -52,7 +54,7 @@ def test_restores_when_the_player_fails(env):
     b = Fake()
     with pytest.raises(FileNotFoundError):
         duck.run(0.3, ["no-such-player-developer-tags"], b)
-    assert b.volumes == {"browser": 1.0, "spotify": 0.5}
+    assert b.now == {"browser": 1.0, "spotify": 0.5}
 
 
 def test_overlapping_tags_keep_the_first_volumes(env):
@@ -61,10 +63,10 @@ def test_overlapping_tags_keep_the_first_volumes(env):
     first = duck.begin(0.3, b, now=1000.0)
     second = duck.begin(0.3, b, now=1001.0)
     assert b.calls == ["lower"], "the second tag doesn't lower again"
-    duck.end(first, b)
-    assert b.volumes["browser"] == pytest.approx(0.3), "still lowered: the second tag plays"
-    duck.end(second, b)
-    assert b.volumes == {"browser": 1.0, "spotify": 0.5}
+    assert not duck.end(first, b, now=1002.0)
+    assert b.now["browser"] == pytest.approx(0.3), "still lowered: the second tag plays"
+    assert duck.end(second, b, now=1003.0)
+    assert b.now == {"browser": 1.0, "spotify": 0.5}
 
 
 def test_leftover_from_a_killed_player_is_restored(env):
@@ -72,21 +74,21 @@ def test_leftover_from_a_killed_player_is_restored(env):
     duck.begin(0.3, b, now=1000.0)  # never ended: the player was killed
     duck.begin(0.3, b, now=1000.0 + duck.HOLDER_TIMEOUT + 1)
     assert b.calls == ["lower", "restore", "lower"], "restore the leftover, then lower afresh"
-    assert b.volumes["browser"] == pytest.approx(0.3), "lowered from the real 100%, not from 30%"
+    assert b.now["browser"] == pytest.approx(0.3), "lowered from the real 100%, not from 30%"
 
 
 def test_duck_off_restores_a_leftover(env, settings):
     b = Fake()
     duck.begin(0.3, b, now=1000.0)
     duck.restore_leftover(b)
-    assert b.volumes == {"browser": 1.0, "spotify": 0.5}
+    assert b.now == {"browser": 1.0, "spotify": 0.5}
     assert not duck.state_path().exists()
 
 
 def test_linux_backend_lowers_and_restores_streams(monkeypatch):
     sets = []
     volume = {"front-left": {"value": 65536}, "front-right": {"value": 32768}}
-    paplay = {"application.process.binary": "paplay"}
+    paplay = {"application.process.binary": "pacat"}  # what paplay links to
     listing = [
         {"index": 7, "volume": volume, "properties": {"application.process.binary": "mpv"}},
         {"index": 8, "volume": volume, "properties": paplay},  # a tag still playing: left alone
@@ -104,7 +106,8 @@ def test_linux_backend_lowers_and_restores_streams(monkeypatch):
 
     monkeypatch.setattr(duck.shutil, "which", lambda p: "/usr/bin/pactl")
     monkeypatch.setattr(duck.subprocess, "run", fake_run)
-    saved = duck.Linux().lower(0.3)
+    saved = duck.Linux().volumes()
+    duck.Linux().lower(saved, 0.3)
     duck.Linux().restore(saved)
     assert sets == [["7", "19660", "9830"], ["7", "65536", "32768"]]
 
@@ -159,6 +162,7 @@ def test_settings_without_duck_keys_default_off(env, settings):
 class FakeSession:
     def __init__(self, pid, name, volume):
         self.ProcessId, self.volume = pid, volume
+        self.InstanceIdentifier = f"{name}|{id(self)}"
         self.Process = type("P", (), {"name": lambda self: name})()
         self.SimpleAudioVolume = self
 
@@ -176,7 +180,8 @@ def test_windows_never_lowers_the_player_and_raises_it(monkeypatch):
     old_player = FakeSession(11, "powershell.exe", 1.0)
     sessions = [spotify, old_player]
     monkeypatch.setattr(pycaw.AudioUtilities, "GetAllSessions", lambda: sessions)
-    saved = duck.Windows().lower(0.3)
+    saved = duck.Windows().volumes()
+    duck.Windows().lower(saved, 0.3)
     assert (spotify.volume, old_player.volume) == (0.3, 1.0)
     duck.Windows().restore(saved)
     assert spotify.volume == 1.0
@@ -185,3 +190,65 @@ def test_windows_never_lowers_the_player_and_raises_it(monkeypatch):
     sessions.append(quiet)
     duck.Windows().set_player_volume(12, 1.0)
     assert quiet.volume == 1.0
+
+
+def test_windows_lowers_every_session_of_a_process(monkeypatch):
+    pycaw = pytest.importorskip("pycaw.pycaw")
+    sessions = [FakeSession(10, "game.exe", 1.0), FakeSession(10, "game.exe", 0.5)]
+    monkeypatch.setattr(pycaw.AudioUtilities, "GetAllSessions", lambda: sessions)
+    saved = duck.Windows().volumes()
+    duck.Windows().lower(saved, 0.5)
+    assert [s.volume for s in sessions] == [0.5, 0.25]
+    duck.Windows().restore(saved)
+    assert [s.volume for s in sessions] == [1.0, 0.5]
+
+
+def test_one_app_failing_stops_neither_lowering_nor_restoring(env):
+    now = {"stuck": 1.0, "spotify": 1.0}
+
+    def change(key, volume):
+        if key == "stuck":
+            raise OSError("no answer")
+        now[key] = volume
+
+    duck._each({"stuck": 0.3, "spotify": 0.3}, change)
+    assert now == {"stuck": 1.0, "spotify": 0.3}
+    assert "stuck: OSError: no answer" in config.log_path().read_text(encoding="utf-8")
+
+
+def test_failing_halfway_through_lowering_still_restores(env):
+    class Halfway(Fake):
+        def lower(self, volumes, level):
+            self.now["browser"] = 0.3
+            raise OSError("spotify hangs")
+
+    b = Halfway()
+    duck.run(0.3, [sys.executable, "-c", "pass"], b)
+    assert b.now == {"browser": 1.0, "spotify": 0.5}
+    assert not duck.state_path().exists()
+
+
+def test_a_tag_killed_moments_ago_does_not_keep_audio_low(env, monkeypatch):
+    b = Fake()
+    monkeypatch.setattr(duck, "HOLDER_TIMEOUT", 1.0)
+    duck.begin(0.3, b)  # killed: never ends
+    duck.run(0.3, [sys.executable, "-c", "pass"], b)
+    assert b.now == {"browser": 1.0, "spotify": 0.5}
+
+
+def test_a_failing_player_is_logged(env):
+    duck.play_player([sys.executable, "-c", "import sys; sys.exit('no sound device')"])
+    log = config.log_path().read_text(encoding="utf-8")
+    assert "exit code 1: no sound device" in log
+
+
+def test_uninstall_goes_on_when_restoring_fails(env, settings, monkeypatch, capsys):
+    hook.install()
+
+    def broken():
+        raise OSError("no audio service")
+
+    monkeypatch.setattr(duck, "restore_leftover", broken)
+    assert cli.main(["uninstall"]) == 0
+    assert "no audio service" in capsys.readouterr().err
+    assert not hook.hooks_dir().exists() and hook.current_hooks_path() is None

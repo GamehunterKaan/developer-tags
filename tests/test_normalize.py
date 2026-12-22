@@ -52,3 +52,16 @@ def test_render_normalizes_old_clips_and_skips_broken_ones(env, settings):
     assert abs(peak(paths[0]) - render.PEAK) < 0.001
     assert paths[1].read_bytes() == b"RIFF fake"
     assert "normalize:" in config.log_path().read_text(encoding="utf-8")
+
+
+def test_a_streamed_wav_gets_its_real_length(tmp_path):
+    """A WAV written while streaming has 0xFFFFFFFF for its size."""
+    for level in (0.5, render.PEAK):
+        path = tmp_path / "s.wav"
+        write_wav(path, level)
+        data = bytearray(path.read_bytes())
+        data[4:8] = data[40:44] = b"\xff" * 4
+        path.write_bytes(data)
+        assert render.normalize(path)
+        with wave.open(str(path), "rb") as w:
+            assert w.getnframes() == 2400

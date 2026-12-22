@@ -457,3 +457,31 @@ the first time, with a strong accent the second. *Decision:* drop it; the defaul
 lines (SPEC §6). It added little next to "{name} on the keys!" and "{name} on the stack!".
 "Who pushed that? {name} pushed that!" also came out badly once and stays: its second take sounded
 fine. Existing settings keep the line until their owner removes it (D75).
+
+D77-D79 come from a full code review (2026-12-22). The product owner's answer to its findings was
+"verify and then fix them all"; how each is fixed was the main session's recommendation.
+
+**D77. The hooks folder passes every other hook through to the repo's own (the main session's
+recommendation, 2026-12-22).** Found: with D13's folder holding only `pre-push`, a repo's
+`pre-commit`, `commit-msg` and every other hook silently stopped running after `setup`.
+*Decision:* `setup` writes a pass-through script for each hook; `render` updates an installed
+folder. Left out: `reference-transaction` and `post-index-change` (git runs them several times per
+commit; about 250 ms more per commit on Windows) and `push-to-checkout` (its mere presence turns off
+git's own checkout update). `setup` also refuses when the other hooks folder is set in an included
+file or in the system's git config (extends D22). Rejected: git's hooks in the config
+(`hook.<name>.command`), which would leave the repo's folder alone and also work with husky, but
+needs a very recent git and plays the tag before the repo's own hook has passed (D36).
+*The price:* about 120 ms per commit on Windows (51 ms to 173 ms); those three hooks don't run;
+`pre-commit install` and `git lfs install` need a workaround (README).
+
+**D78. GitHub runs the gate on every push and pull request, on three OSes (the main session's
+recommendation, 2026-12-22).** Supersedes D26's "no CI for now": the repo is public, and until now
+Windows and macOS code was only tested on the product owner's machines. *Decision:*
+`.github/workflows/ci.yml` on Windows, Linux and macOS with Python 3.12 and 3.14; both workflows pin
+their actions to commits. *The price:* the hook-overhead and real-player tests still run only
+locally; pinned actions have to be updated by hand.
+
+**D79. The other engine's clips are kept (the main session's recommendation, 2026-12-22).** Amends
+D39: `render` deleted every clip the current engine doesn't use, so trying Qwen and going back to
+ElevenLabs paid for every tag twice. *Decision:* a clip goes only when it matches no tag with either
+engine. *The price:* up to twice the clips on disk (a few MB).

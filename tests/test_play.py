@@ -28,7 +28,7 @@ def test_linux_player_tries_each_found_player(env, monkeypatch, tmp_path):
     monkeypatch.setattr(play.shutil, "which", lambda p: None if p == "pw-play" else f"/usr/bin/{p}")
     cmd = play.player_command(tmp_path / "c.wav")
     assert cmd[:2] == ["sh", "-c"] and cmd[-1] == str(tmp_path / "c.wav")
-    assert cmd[2] == 'paplay --volume=65536 "$1" 2>/dev/null || aplay "$1" 2>/dev/null', "in order"
+    assert cmd[2] == 'paplay --volume=65536 "$1" || aplay "$1"', "in order"
     cmd = play.player_command(tmp_path / "c.wav", 0.5)
     assert cmd[2].startswith('paplay --volume=32768 "$1"'), "the tag volume (D73)"
     monkeypatch.setattr(play.shutil, "which", lambda p: f"/usr/bin/{p}")
@@ -99,4 +99,34 @@ def test_settings_rejects_unknown_version(env):
     path.parent.mkdir(parents=True)
     path.write_text('version = 2\nname = "Kaan"\n', encoding="utf-8")
     with pytest.raises(config.SettingsError):
+        config.load()
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "duck_level = 30",
+        'duck_level = "x"',
+        "duck_level = nan",
+        'muted = "false"',
+        "name = 5",
+        "volume = true",
+    ],
+)
+def test_settings_refuses_a_wrong_value(env, settings, line):
+    path = config.config_path()
+    key = line.split(" =")[0]
+    lines = path.read_text(encoding="utf-8").splitlines()
+    path.write_text("\n".join(line if x.startswith(f"{key} =") else x for x in lines), "utf-8")
+    with pytest.raises(config.SettingsError, match=key):
+        config.load()
+
+
+def test_settings_file_encodings(env, settings):
+    path = config.config_path()
+    text = path.read_text(encoding="utf-8").replace("Kaan", "Kağan")
+    path.write_text(text, encoding="utf-8-sig")
+    assert config.load().name == "Kağan", "a BOM is fine"
+    path.write_text(text, encoding="cp1254")
+    with pytest.raises(config.SettingsError, match="UTF-8"):
         config.load()

@@ -24,7 +24,8 @@ only confirm.
 | **When the hook, play or install changes** | the session that changed it | the hook and play tests on the other platforms | LAB (from M1) | minutes |
 | **Before a milestone closes** | the main session, with the product owner for HW | `pytest -m model`; the listening checklist on each OS the milestone covers | LOCAL, LAB, HW | ~2 min model load and render per venue, plus listening |
 
-There is no daily or weekly run: nothing runs by itself without CI (D26). Record each run other
+GitHub runs the gate on Windows, Linux and macOS for every push to master and every pull request
+(D78). There is no daily or weekly run. Record each run other
 than the push gate in [test-results.md](test-results.md).
 
 ## Tests per milestone
@@ -77,5 +78,14 @@ Venue in bold is where the test *must* pass; others are optional confirmations.
 | `test_setup_with_elevenlabs_flags`, `test_setup_elevenlabs_without_voice_saves_nothing`, `test_qwen_without_the_extra_names_the_install_line`, `test_unknown_engine_is_refused` | SPEC §6-§8, D69, D71 | **LOCAL** |
 | The light install: `pip install -e ".[dev]"` without PyTorch, then the gate (what the release workflow runs) | SPEC §8, D68, D71 | **LAB** (Linux), and the workflow itself on each release |
 | ElevenLabs for real, when `elevenlabs.py` changes: setup with the product owner's key lists the account's voices, renders the default tags, a push plays one | SPEC §4, D69-D72 | **HW** (the product owner's key and ears) |
+| `test_the_repos_other_hooks_still_run` (also from a worktree), `test_a_repos_failing_pre_commit_stops_the_commit`, `test_a_push_to_a_local_remote_runs_its_hooks`, `test_another_tools_hook_in_our_folder_is_left_alone`, `test_render_refreshes_an_older_versions_hook` | SPEC §3, D77 | **LOCAL** |
+| `test_install_refuses_a_hooks_folder_set_elsewhere` (included file, system config), `test_a_repos_own_hooks_folder_does_not_stop_install`, `test_a_config_folder_outside_ascii` | SPEC §3, D22, D77 | **LOCAL** |
+| `test_a_push_runs_no_code_from_the_repo`, `test_the_player_is_not_looked_up_in_the_repo`, `test_the_player_does_not_run_in_the_repo` | SPEC §9, D25 | **LOCAL** |
+| `test_setup_keeps_a_file_it_cannot_read`, `test_settings_refuses_a_wrong_value`, `test_settings_file_encodings`, `test_changing_a_setting_keeps_the_comments` | SPEC §6, D30 | **LOCAL** |
+| `test_setup_without_a_terminal_asks_nothing`, `test_setup_without_a_terminal_or_name`, `test_git_name_outside_ascii`, `test_a_name_the_terminal_cannot_print` | SPEC §7 | **LOCAL** |
+| `test_failing_halfway_through_lowering_still_restores`, `test_one_app_failing_stops_neither_lowering_nor_restoring`, `test_a_tag_killed_moments_ago_does_not_keep_audio_low`, `test_windows_lowers_every_session_of_a_process`, `test_uninstall_goes_on_when_restoring_fails` | SPEC §5, D62 | **LOCAL** |
+| `test_a_failing_player_is_logged`, `test_one_broken_player_does_not_hide_the_others` | SPEC §5, §9 | **LOCAL** |
+| `test_telemetry_is_off_before_the_engine_is_imported`, `test_render_clears_what_an_interrupted_one_left`, `test_switching_engine_keeps_the_paid_clips`, `test_a_lost_connection_is_a_clear_error`, `test_a_streamed_wav_gets_its_real_length` | SPEC §4, §9, D24, D79 | **LOCAL** |
+| Hook tools for real, when the pass-through changes: `pre-commit install` and `git lfs install` with the README's workaround, then a commit runs the check | SPEC §3, D77 | **LOCAL** |
 | Lowering on macOS: Music running → its volume drops during a tag and comes back | SPEC §5, D61 | **HW** (a Mac with a GUI; not possible over SSH, docs/lessons.md) |
 | Listening: push in a test repo → a tag plays within a second, in vivian, with the name right | SPEC §1, D6, D38 | **HW** (on LOCAL) |

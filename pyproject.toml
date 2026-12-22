@@ -23,7 +23,7 @@ classifiers = [
 requires-python = ">=3.12"
 dependencies = [
     "platformdirs>=4",
-    "tomli-w>=1",
+    "tomlkit>=0.13",
     "pycaw>=20240316; sys_platform == 'win32'",
     "winrt-runtime>=3; sys_platform == 'win32'",
     "winrt-Windows.Foundation>=3; sys_platform == 'win32'",

@@ -51,11 +51,15 @@ def _linux() -> bool:
         "--method", "org.freedesktop.DBus.ListNames",
     )  # fmt: skip
     for name in re.findall(r"'(org\.mpris\.MediaPlayer2\.[^']+)'", names):
-        status = _gdbus(
-            "--dest", name, "--object-path", "/org/mpris/MediaPlayer2",
-            "--method", "org.freedesktop.DBus.Properties.Get",
-            "org.mpris.MediaPlayer2.Player", "PlaybackStatus",
-        )  # fmt: skip
+        try:
+            status = _gdbus(
+                "--dest", name, "--object-path", "/org/mpris/MediaPlayer2",
+                "--method", "org.freedesktop.DBus.Properties.Get",
+                "org.mpris.MediaPlayer2.Player", "PlaybackStatus",
+            )  # fmt: skip
+        except subprocess.SubprocessError as e:  # one broken player doesn't speak for the others
+            log(f"music check: {name}: {type(e).__name__}: {e}")
+            continue
         if "'Playing'" in status:
             return True
     return False

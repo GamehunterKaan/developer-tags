@@ -14,14 +14,35 @@ from .render import RenderError
 
 
 def _git_user_name() -> str:
-    r = subprocess.run(["git", "config", "user.name"], capture_output=True, text=True)
+    r = subprocess.run(
+        ["git", "config", "user.name"], capture_output=True, encoding="utf-8", errors="replace"
+    )
     return r.stdout.strip()
+
+
+def _interactive() -> bool:
+    """Whether someone can answer setup's questions."""
+    if not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    # Windows calls NUL a terminal, too, but only a real console has a mode.
+    import ctypes
+    import msvcrt
+
+    handle = ctypes.c_void_p(msvcrt.get_osfhandle(sys.stdin.fileno()))
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(ctypes.c_ulong())))
 
 
 def _ask_name(default: str) -> str:
     prompt = f"Your name, as the tags should say it [{default}]: " if default else "Your name: "
     while True:
-        answer = input(prompt).strip() or default
+        try:
+            answer = input(prompt).strip() or default
+        except EOFError:  # no terminal
+            if not default:
+                raise SettingsError("setup needs your name: pass --name NAME") from None
+            return default
         if answer:
             return answer
 
@@ -84,10 +105,8 @@ def cmd_setup(args: argparse.Namespace) -> int:
     except hook.HookError as e:
         print(e, file=sys.stderr)
         return 1
-    try:
-        settings = config.load()
-    except SettingsError:
-        settings = None
+    # A file that can't be read stops setup here: writing defaults would erase the tags in it.
+    settings = config.load() if config.config_path().exists() else None
     name = args.name or _ask_name(settings.name if settings else _git_user_name())
     stored = settings is not None
     if settings is None:
@@ -96,7 +115,7 @@ def cmd_setup(args: argparse.Namespace) -> int:
     # D69, D72: the engine, and for ElevenLabs the voice, checked before anything is saved.
     if args.engine:
         settings.engine = args.engine
-    elif sys.stdin.isatty():
+    elif _interactive():
         # A first setup defaults to an engine that can work here.
         default = (
             settings.engine if stored else ("qwen" if render.qwen_installed() else "elevenlabs")
@@ -111,24 +130,24 @@ def cmd_setup(args: argparse.Namespace) -> int:
         elevenlabs.check_model(key, settings.elevenlabs_model)
         if args.elevenlabs_voice:
             settings.elevenlabs_voice = args.elevenlabs_voice
-        elif sys.stdin.isatty():
+        elif _interactive():
             settings.elevenlabs_voice = _pick_elevenlabs_voice(settings.elevenlabs_voice)
         if not settings.elevenlabs_voice:
             raise RenderError("pick an ElevenLabs voice: setup --elevenlabs-voice VOICE_ID")
     # D63, D66: asked in a terminal; a re-run keeps the stored answer as the default.
     if args.duck is not None:
         settings.duck = args.duck
-    elif sys.stdin.isatty():
+    elif _interactive():
         settings.duck = _ask_yes_no("Lower other audio while a tag plays?", settings.duck)
     if args.music_only is not None:
         settings.music_only = args.music_only
-    elif sys.stdin.isatty():
+    elif _interactive():
         settings.music_only = _ask_yes_no(
             "Play tags only while music is playing?", settings.music_only
         )
     if args.volume is not None:
         settings.volume = args.volume
-    elif sys.stdin.isatty():
+    elif _interactive():
         settings.volume = _ask_volume(settings.volume)
     config.save(settings)
     print(f"settings: {config.config_path()}")
@@ -142,6 +161,7 @@ def cmd_render(args: argparse.Namespace) -> int:
     from . import render
 
     settings = config.load()
+    hook.refresh()
     count = render.render(settings)
     print(f"rendered {count} clip(s) into {config.clips_dir()}")
     return 0
@@ -173,14 +193,21 @@ def _set_muted(muted: bool) -> int:
     return 0
 
 
-def cmd_duck(args: argparse.Namespace) -> int:
+def _restore_audio() -> None:
     from . import duck
 
+    try:
+        duck.restore_leftover()
+    except Exception as e:  # noqa: BLE001
+        print(f"couldn't restore other audio's volume: {type(e).__name__}: {e}", file=sys.stderr)
+
+
+def cmd_duck(args: argparse.Namespace) -> int:
     settings = config.load()
     settings.duck = args.state == "on"
     config.save(settings)
     if not settings.duck:
-        duck.restore_leftover()
+        _restore_audio()
     print(
         f"other audio is lowered to {settings.duck_level:.0%} while a tag plays"
         if settings.duck
@@ -222,9 +249,7 @@ def _model_cache() -> Path | None:
 
 
 def cmd_uninstall(args: argparse.Namespace) -> int:
-    from . import duck
-
-    duck.restore_leftover()  # before the state file goes with the cache folder
+    _restore_audio()  # before the state file goes with the cache folder
     if hook.uninstall():
         print("removed the hook and git's core.hooksPath setting")
     config_file = config.config_path()
@@ -294,6 +319,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        # Redirected on Windows, they can't print every name.
+        stream.reconfigure(errors="backslashreplace")
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)

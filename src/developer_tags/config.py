@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import platformdirs
-import tomli_w
 
 APP = "developer-tags"
 VERSION = 1
@@ -130,17 +129,26 @@ class Settings:
 def load(path: Path | None = None) -> Settings:
     path = path or config_path()
     try:
-        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        data = tomllib.loads(path.read_text(encoding="utf-8-sig"))  # some editors add a BOM
     except FileNotFoundError as e:
         raise SettingsError(f"no settings at {path}: run developer-tags setup") from e
     except tomllib.TOMLDecodeError as e:
         raise SettingsError(f"{path} is not valid TOML: {e}") from e
+    except UnicodeDecodeError as e:
+        raise SettingsError(f"{path} is not saved as UTF-8: {e}") from e
     version = data.get("version")
     if version != VERSION:
         raise SettingsError(f"{path} has version {version!r}; this release reads version {VERSION}")
-    volume = data.get("volume", 1.0)
-    if not isinstance(volume, (int, float)) or not 0.01 <= volume <= 1:
-        raise SettingsError(f"{path}: volume {volume!r} must be between 0.01 and 1")
+    for key in ("name", "voice", "elevenlabs_voice", "elevenlabs_model", "style"):
+        if not isinstance(data.get(key, ""), str):
+            raise SettingsError(f"{path}: {key} {data[key]!r} must be text in quotes")
+    for key in ("muted", "duck", "music_only"):
+        if not isinstance(data.get(key, False), bool):
+            raise SettingsError(f"{path}: {key} {data[key]!r} must be true or false, no quotes")
+    for key, low in (("volume", 0.01), ("duck_level", 0)):
+        value = data.get(key, 1.0)
+        if type(value) not in (int, float) or not low <= value <= 1:
+            raise SettingsError(f"{path}: {key} {value!r} must be between {low} and 1")
     engine = data.get("engine", "qwen")
     if engine not in ENGINES:
         raise SettingsError(f"{path}: engine {engine!r} is not one of {', '.join(ENGINES)}")
@@ -153,11 +161,11 @@ def load(path: Path | None = None) -> Settings:
             elevenlabs_voice=data.get("elevenlabs_voice", ""),
             elevenlabs_model=data.get("elevenlabs_model", DEFAULT_ELEVENLABS_MODEL),
             style=data.get("style", DEFAULT_STYLE),
-            muted=bool(data.get("muted", False)),
-            duck=bool(data.get("duck", False)),
+            muted=data.get("muted", False),
+            duck=data.get("duck", False),
             duck_level=float(data.get("duck_level", DEFAULT_DUCK_LEVEL)),
-            volume=float(volume),
-            music_only=bool(data.get("music_only", False)),
+            volume=float(data.get("volume", 1.0)),
+            music_only=data.get("music_only", False),
             tags=tags,
         )
     except (KeyError, TypeError) as e:
@@ -165,7 +173,10 @@ def load(path: Path | None = None) -> Settings:
 
 
 def save(settings: Settings, path: Path | None = None) -> None:
-    path = path or config_path()
+    """Write the settings, keeping the developer's own comments and layout in an existing file."""
+    import tomlkit  # not needed by a push
+
+    path = (path or config_path()).resolve()  # a symlinked config.toml stays a symlink
     tags = []
     for t in settings.tags:
         entry = {"text": t.text}
@@ -188,4 +199,11 @@ def save(settings: Settings, path: Path | None = None) -> None:
         "tags": tags,
     }
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(tomli_w.dumps(data), encoding="utf-8")
+    doc = tomlkit.parse(path.read_text(encoding="utf-8-sig") if path.exists() else "")
+    for key, value in data.items():
+        if key not in doc or doc[key] != value:
+            doc[key] = value
+    # Replaced in one step: a push reading it meanwhile never sees half a file.
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(tomlkit.dumps(doc), encoding="utf-8")
+    tmp.replace(path)

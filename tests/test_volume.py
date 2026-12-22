@@ -37,7 +37,7 @@ def test_setup_asks_volume_in_a_terminal(env, monkeypatch):
     from developer_tags import render
 
     monkeypatch.setattr(render, "render", lambda settings, progress=print: 0)
-    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(cli, "_interactive", lambda: True)
     answers = iter(["", "", "", "200", "55%"])  # engine, duck, music-only, a bad volume, then 55
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     assert cli.main(["setup", "--name", "Kaan"]) == 0
@@ -70,7 +70,7 @@ def test_windows_always_sets_the_player_volume(env, settings, monkeypatch):
     settings.volume = 1.0
     play.play(settings, from_hook=True, dry_run=False)
     cmd = started[0]
-    assert cmd[1:3] == ["-m", "developer_tags.detached"]
+    assert cmd[1:4] == ["-P", "-m", "developer_tags.detached"]
     assert cmd[cmd.index("--volume") + 1] == "1.0", "even at 100%: Windows remembers the last one"
 
 

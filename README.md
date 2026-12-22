@@ -40,8 +40,8 @@ developer-tags setup        # choose elevenlabs, then one of your account's voic
 ```
 
 `setup` asks your name (it suggests your git `user.name`) and the engine, installs a global git
-pre-push hook and renders the tags. With the local voice on a laptop CPU that takes a couple of
-minutes the first time.
+pre-push hook and renders the tags. With the local voice on a CPU, the first time downloads the
+4.3 GB model and then takes about 5 minutes.
 
 Setup also asks the tags' volume (100% unless you say otherwise; `developer-tags volume 70` changes
 it) and two things that are off unless you say yes:
@@ -91,14 +91,19 @@ duck = false                      # lower other audio while a tag plays
 duck_level = 0.3                  # to 30% of its volume
 volume = 1.0                      # the tags' own volume (developer-tags volume 70)
 music_only = false                # play only while music is playing
-tags = [
-    { text = "{name} on the stack!" },
-    { text = "{name} made another one!", style = "Proud and smug, slow, deep, like a movie trailer narrator." },
-    # ... the rest of the 39 default tags
-]
+
+[[tags]]
+text = "{name} on the stack!"
+
+[[tags]]
+text = "{name} made another one!"
+style = "Proud and smug, slow, deep, like a movie trailer narrator."
+
+# ... the rest of the 39 default tags
 ```
 
-Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render.
+Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render. The commands that change them keep
+your own comments in the file.
 
 `style` tells the model how to say a line, in plain words. Voices: `vivian`, `serena`, `ono_anna`,
 `sohee`, `ryan`, `aiden`, `eric`, `dylan`, `uncle_fu`.
@@ -106,7 +111,17 @@ Changing `volume`, `muted`, `duck`, `duck_level` or `music_only` needs no render
 ## How it works, and its limits
 
 - `setup` points git's global `core.hooksPath` at developer tags' own hooks folder. Its pre-push
-  hook first runs your repo's own `.git/hooks/pre-push`, and plays a tag only if that passes.
+  hook first runs your repo's own `.git/hooks/pre-push`, and plays a tag only if that passes. The
+  folder also holds small scripts that run your repos' other hooks (`pre-commit`, `commit-msg` and
+  so on), because git would otherwise skip them.
+- **Three rare hooks don't run while developer tags is installed:** `reference-transaction` and
+  `post-index-change` (git runs them several times per commit, which would slow every commit) and
+  `push-to-checkout`.
+- **`pre-commit install` and `git lfs install` refuse to add hooks** while a global hooks folder is
+  set. Run them once without it, and the hooks they add will run:
+  `GIT_CONFIG_GLOBAL=/dev/null pre-commit install` (PowerShell:
+  `$env:GIT_CONFIG_GLOBAL = "/dev/null"` in a new window, then `pre-commit install`).
+- **After upgrading**, run `developer-tags render`: it also updates the installed hook.
 - **Repos that set their own hooks folder** (husky and similar) override the global one, so pushes
   from them stay silent.
 - **If you already use a global hooks folder**, `setup` changes nothing and prints the one line to

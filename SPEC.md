@@ -49,32 +49,41 @@ developer tags (D8). When setup has not run, or no clip exists, a push is silent
 ## 3. The hook
 
 developer tags installs one global hooks folder and points git at it with
-`git config --global core.hooksPath <config folder>/hooks` (D13). The folder holds one file,
-`pre-push`, a POSIX shell script; Git for Windows runs it with its bundled `sh` (D37). It:
+`git config --global core.hooksPath <config folder>/hooks` (D13). The folder holds POSIX shell
+scripts; Git for Windows runs them with its bundled `sh` (D37). The setting replaces each repo's
+whole `.git/hooks` folder, so besides `pre-push` there is a **pass-through** script for every other
+hook, which runs the repo's own with the same arguments, input and exit code (D77). A script there
+that developer tags didn't write is left alone. `pre-push`:
 
 1. Reads git's pre-push input (one line per ref being pushed). Empty input means the push sends
    nothing ("Everything up-to-date"): it remembers not to play (D5, D37).
 2. If the repo has its own hook at `$(git rev-parse --git-common-dir)/hooks/pre-push` and it is
    executable, runs it with the same arguments and the same input, and keeps its exit code
-   (D13, D37). The common dir is used so worktrees find the main repo's hooks.
+   (D13, D37). The common dir is used so worktrees find the main repo's hooks; git itself is only
+   asked for it in a linked worktree or a submodule, because starting it is slow on Windows.
 3. If the repo's hook passed (or there is none) and the input was not empty, starts
    `developer-tags play --from-hook` detached, with its output discarded (D36, D37).
 4. Prints the stale-clips line if `<cache folder>/stale` exists (§4, D31).
 5. Exits with the repo hook's exit code, or 0 when there is none (D25).
 
 `setup` writes the script with the cache folder's path and the absolute path of developer tags'
-own Python interpreter filled in (`<python> -m developer_tags play --from-hook`), so the hook needs
-no Python for steps 1-4 and works whatever `PATH` git runs with (D41).
+own Python interpreter filled in (`<python> -P -m developer_tags play --from-hook`), so the hook
+needs no Python for steps 1-4 and works whatever `PATH` git runs with (D41). `-P` keeps Python from
+importing modules from the repo being pushed (§9). `render` rewrites installed scripts, so an
+upgrade reaches them.
 
 The tag plays when the push **starts**, not when it succeeds: a push the remote rejects still
 plays one (D5). A push the repo's own pre-push hook stops plays nothing (D36).
 
-**Limits** (D13): a global `core.hooksPath` replaces each repo's `.git/hooks` folder, which is why
-the hook chains to it. A repo that sets its own `core.hooksPath` (husky and similar) overrides
+**Limits** (D13, D77): `reference-transaction`, `post-index-change` and `push-to-checkout` have no
+pass-through, so a repo's own don't run. A pass-through adds about 120 ms to a commit on Windows.
+Tools that install hooks (`pre-commit install`, `git lfs install`) refuse while a global hooks
+folder is set; the README says how to run them. A repo that sets its own `core.hooksPath` (husky and similar) overrides
 the global one, so pushes from it are silent; the README says so. Per-repo install for those
 repos is later work (§11).
 
-If a global `core.hooksPath` is already set to a folder developer tags did not create, `setup`
+If a `core.hooksPath` outside a repo (the user's git config, a file it includes, or the system's) is
+already set to a folder developer tags did not create, `setup`
 stops, changes nothing, and prints the line to add to the developer's own pre-push hook:
 `developer-tags play --from-hook &` (D22).
 
@@ -110,7 +119,8 @@ out as 16.7 s). No length cap or retry.
 tag text, the name, the style, the voice and the model revision (for ElevenLabs: the voice ID, the
 audio tag and `elevenlabs:<model>`, so Qwen names are unchanged and switching engine re-renders). A clip whose inputs changed no
 longer matches and is simply not played. `setup` and `render` render only the tags that have no
-matching clip, and delete clips that match no tag.
+matching clip, and delete clips that match no tag with either engine (so going back to ElevenLabs
+costs no credits, D79) and what an interrupted render left.
 
 **Loudness** (D74): `setup` and `render` scale every clip so its loudest sample sits at -1 dB below
 the maximum (16-bit PCM, standard library), clips rendered before included; a clip already there
@@ -132,7 +142,7 @@ output discarded, D37.)
 one played last (D19); the last one is remembered in `<cache folder>/last`. It plays it with the
 platform's own player, started detached so the hook can exit (D37):
 
-- Windows: `powershell -NoProfile -c "(New-Object Media.SoundPlayer '<clip>').PlaySync()"` with
+- Windows (`powershell.exe` by its full path, not whatever the current folder holds): `powershell -NoProfile -c "(New-Object Media.SoundPlayer '<clip>').PlaySync()"` with
   `CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP` (not `DETACHED_PROCESS`: PowerShell then exits
   without playing).
 - macOS: `afplay -v <volume> <clip>`.
@@ -147,32 +157,36 @@ because Windows remembers each app's last volume.
 
 `--dry-run` prints the tag and clip it would play, and plays nothing (D21, D26).
 
-When a setting below is on, the detached process becomes
-`python -m developer_tags.detached [--music-only] [--duck LEVEL] [--volume V] <player...>`, which
-does the checks and then runs the player. On Windows it always runs, for the volume. A push waits for none of it.
+The detached process is
+`python -P -m developer_tags.detached [--music-only] [--duck LEVEL] [--volume V] <player...>`, which
+does the checks below, runs the player and logs a player that fails (§9). It doesn't run in the
+repo's folder, which Windows couldn't delete meanwhile. A push waits for none of it.
 
 **Only while music plays** (`music_only = true`, D64-D66). A push plays its tag only while a media
 player reports Playing: Windows asks its media controls (pywinrt); Linux asks every MPRIS player
 over D-Bus (`gdbus`); macOS asks the Music and Spotify apps (AppleScript), only when already
-running. Paused media, games, calls and notification sounds don't count. When the check can't
+running. A player that doesn't answer is logged and skipped. Paused media, games, calls and notification sounds don't count. When the check can't
 tell or fails, the tag stays silent and the failure is logged (D65). A plain `play` always plays.
 
 **Lowering other audio** (`duck = true`, D61-D63): other audio goes to `duck_level` of its
 volume while the player runs, then back.
 
-- Windows: every other app's audio session (WASAPI, through pycaw), except the tag's own player
+- Windows: every other app's audio sessions (WASAPI, through pycaw; an app can have several), except the tag's own player
   (`powershell.exe`), even one from an earlier tag still playing. Windows remembers each app's
   volume, so a lowered player would play every later tag quietly. Once the player opens its
   session, its volume is set to full, which also repairs one an earlier version left low.
 - Linux: every PulseAudio or PipeWire stream (`pactl`) except the tag players' own (`paplay`,
-  `pw-play`, `aplay`, which PulseAudio also remembers); nothing without a sound server.
+  `pw-play`, `aplay`, whose streams are named `pacat`, `pw-cat` and `aplay`; PulseAudio also
+  remembers their volumes); nothing without a sound server.
 - macOS: the Music and Spotify apps' own volume (AppleScript), only when already running; other
   apps aren't lowered. The first use asks for Automation permission.
 
-The volumes before lowering go to `<cache folder>/duck.json`. A tag starting while another is
-lowering doesn't save again; the last one to end restores. A file left by a killed player (older
-than 60 s) is restored by the next tag, `duck off` and `uninstall`. Each call to the OS gets 5 s;
-failing to lower or restore is logged and never stops the tag.
+The volumes before lowering go to `<cache folder>/duck.json` before anything is lowered. A tag
+starting while another is lowering doesn't save again; the last one to end restores. A tag that ends
+while another seems to be playing waits for it, up to 60 s after that one started, in case it was
+killed. A file left by a killed player (older than 60 s) is restored by the next tag, `duck off` and
+`uninstall`. Each call to the OS gets 5 s; failing to lower or restore one app is logged and stops
+neither the other apps nor the tag.
 
 Test seams (D40): `DEVELOPER_TAGS_CONFIG_DIR` and `DEVELOPER_TAGS_CACHE_DIR` replace the two
 folders; `DEVELOPER_TAGS_PLAYER` replaces the player with a command that gets the clip path as its
@@ -210,7 +224,10 @@ style = "Proud and smug, slow, deep, like a movie trailer narrator."
 ```
 
 The settings file is a **public interface** (D30): `version` is required, and every later release
-reads every earlier version. The name is set only here (D4); `setup` asks for it, prefilled with
+reads every earlier version. A file that can't be read, or has a wrong value (`volume` 0.01 to 1,
+`duck_level` 0 to 1, true or false without quotes), stops every command with a message, `setup`
+included: it never overwrites a file it can't read. Commands that change a setting keep the
+developer's comments. The name is set only here (D4); `setup` asks for it, prefilled with
 `git config user.name`.
 
 **Default tag list** (D19, D75, D76), all original lines, written in the shape of real producer tags
@@ -265,7 +282,7 @@ The CLI is `developer-tags` (D15, D21):
 | `setup [--name NAME] [--engine qwen\|elevenlabs] [--elevenlabs-voice ID] [--duck \| --no-duck] [--music-only \| --no-music-only] [--volume PERCENT]` | asks the name (prefilled from git; `--name` skips the question, D42), the engine and for ElevenLabs the voice (D69, D72) and, in a terminal, whether to lower other audio and whether to play only while music plays (default: the stored answers, else no; D63, D66) and the tags' volume in percent (default: the stored one, else 100; D73), writes the settings with the default tag list if none exist, installs the hook and `core.hooksPath` (or refuses, §3), downloads the model if needed, renders missing clips. Safe to run again: updates the name, renders only what is missing, re-checks the hook (D39). | M0 (refusal in M1) |
 | `play [--dry-run] [--from-hook]` | §5 | M0 |
 | `uninstall` | restores anything left lowered (§5), removes the hook folder, the `core.hooksPath` setting it added, the settings and the clips; keeps the model weights, printing their path and size (D23). Leaves git's config as it was before setup. | M0 |
-| `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings | M1 |
+| `render` | renders missing clips and deletes unmatched ones, after the developer edits the settings; updates the installed hook scripts (§3) | M1 |
 | `off` / `on` | mute / unmute | M1 |
 | `music-only on` / `music-only off` | pushes play a tag only while music is playing, or always (§5) | after M1 (D64) |
 | `volume [PERCENT]` | show the tags' volume, or set it (1 to 100) (§5) | after M2 (D73) |
@@ -279,8 +296,9 @@ The CLI is `developer-tags` (D15, D21):
   `developer-tags setup`. Choosing qwen without the extra stops with that install line.
 - **Release** (D68): publishing a GitHub release whose tag is `v<version>` runs
   `.github/workflows/publish.yml`: the gate on Ubuntu, `uv build`, and an upload to PyPI through
-  trusted publishing (environment `pypi`; no stored token).
-- **Upgrade:** `pipx upgrade developer-tags`. A release that changes the model revision or render
+  trusted publishing (environment `pypi`; no stored token). Actions are pinned to commits (D78).
+- **Upgrade:** `pipx upgrade developer-tags`, then `developer-tags render`, which updates the hook
+  scripts (§3). A release that changes the model revision or render
   settings makes clips stale (§4); the developer runs `developer-tags render` (D31). A release
   that changes the settings format still reads the old one (D30).
 - **Uninstall:** `developer-tags uninstall`, then `pipx uninstall developer-tags`. The model stays
@@ -291,10 +309,10 @@ The CLI is `developer-tags` (D15, D21):
 - **Data** (D24): the settings file (name, voice, styles, tags), the clips and a log. With Qwen,
   nothing leaves the machine except the one-time model download from Hugging Face. With
   ElevenLabs (D69), each render sends the tag lines with the name to ElevenLabs. No telemetry from developer
-  tags; Hugging Face Hub telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1`) during downloads.
+  tags; Hugging Face Hub telemetry is switched off (`HF_HUB_DISABLE_TELEMETRY=1`) before the engine loads.
   Nothing to back up or migrate beyond §6's versioning.
 - **Trust** (D25): the model is fetched at a pinned commit, safetensors only. The hook reads no
-  repository content, sends nothing anywhere and never changes git's result: its exit code is the
+  repository content (nor does Python import modules from it, or Windows find programs in it), sends nothing anywhere and never changes git's result: its exit code is the
   repo hook's, or 0. Errors from `play --from-hook` go to `<cache folder>/developer-tags.log`.
 - **Never shipped** (D12): cloned voices of real people, or real producers' tag lines.
 
@@ -310,11 +328,12 @@ All owned by track A in M0 (D35).
 | `src/developer_tags/render.py` | rendering with the chosen engine; the Qwen engine (model download, device); the only module that imports torch, and only for Qwen (§4) |
 | `src/developer_tags/elevenlabs.py` | the ElevenLabs engine: its HTTP API, voices, model check (§4, D69-D72) |
 | `src/developer_tags/play.py` | picking and playing a clip (§5); imports nothing heavy |
-| `src/developer_tags/detached.py` | the detached player process when `music_only` or `duck` is on (§5) |
+| `src/developer_tags/detached.py` | the detached player process (§5) |
 | `src/developer_tags/media.py` | whether a media player is playing (§5, D64) |
 | `src/developer_tags/duck.py` | lowering and restoring other audio, per OS (§5, D61) |
 | `.github/workflows/publish.yml` | a published GitHub release goes to PyPI (§8, D68) |
-| `src/developer_tags/hook.py` | the `pre-push` script text, installing and removing it and `core.hooksPath` (§3) |
+| `.github/workflows/ci.yml` | the gate on every push and pull request, on each OS (§12, D78) |
+| `src/developer_tags/hook.py` | the `pre-push` and pass-through scripts, installing and removing them and `core.hooksPath` (§3) |
 | `tests/` | pytest; nothing here loads the model unless marked `model`; `fake_player.py` stands in for the audio player |
 | `scripts/gate.py` | the gate (§12) |
 | `scripts/pre-push` | the repo's own pre-push hook, which runs the gate; copy it to `.git/hooks/` once per clone |
@@ -359,7 +378,9 @@ How each feature is proved, venue by venue: [docs/test-plan.md](docs/test-plan.m
 - **Automated, without ears**, before every push through `python scripts/gate.py`: ruff format
   check, ruff lint, pytest without the model. Tests use a throwaway git config
   (`GIT_CONFIG_GLOBAL`), throwaway repos and a fake player, so they never touch the developer's
-  real git setup (D32).
+  real git setup (D32). GitHub runs the same gate on Windows, Linux and macOS for every push to
+  master and every pull request (D78), without the hook-overhead and real-player tests, which need
+  a quiet machine and a sound device.
 - **With the model** (`pytest -m model`): rendering every default tag; run by hand before a
   milestone closes.
 - **By ear:** a listening checklist on each OS before a milestone closes (hands-on-checks skill).

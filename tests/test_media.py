@@ -100,3 +100,17 @@ def test_music_only_on_off_and_setup_flag(env, settings, monkeypatch):
     monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail(f"asked: {prompt}"))
     assert cli.main(["setup", "--name", "Kaan", "--music-only"]) == 0
     assert config.load().music_only is True
+
+
+def test_one_broken_player_does_not_hide_the_others(env, monkeypatch):
+    def fake_gdbus(*args):
+        if "org.freedesktop.DBus.ListNames" in args:
+            return "(['org.mpris.MediaPlayer2.broken', 'org.mpris.MediaPlayer2.spotify'],)"
+        if "org.mpris.MediaPlayer2.broken" in args:
+            raise subprocess.CalledProcessError(1, "gdbus")
+        return "(<'Playing'>,)"
+
+    monkeypatch.setattr(media.shutil, "which", lambda p: "/usr/bin/gdbus")
+    monkeypatch.setattr(media, "_gdbus", fake_gdbus)
+    assert media._linux() is True
+    assert "MediaPlayer2.broken" in config.log_path().read_text(encoding="utf-8")
